@@ -261,7 +261,84 @@ const TRANSLATIONS = {
     lbl_no_products_added: 'No products added yet. Add your first product to start showcasing it on the website!',
     lbl_upload_product_photo: 'Upload / Drop Product Photo',
     lbl_move_up: 'Move up',
-    lbl_move_down: 'Move down'
+    lbl_move_down: 'Move down',
+
+    // ─── Payment (Phase 4A) ───
+    lbl_continuing: 'Continuing...',
+    lbl_continue_to_payment: 'Continue to Payment',
+    lbl_payment_step_title: 'Payment',
+    lbl_payment_step_desc: 'Your appointment slot is reserved once you submit your payment for review.',
+    lbl_payment_not_configured: 'Online payment isn\'t set up yet. Please contact us directly to book this appointment.',
+    lbl_booking_amount: 'Amount Due',
+    lbl_payment_method: 'Payment Method',
+    lbl_account_holder: 'Account Holder',
+    lbl_account_number: 'Account Number',
+    lbl_upload_receipt: 'Upload Payment Receipt',
+    lbl_receipt_requirements: 'JPEG, PNG, WebP, or PDF — max 10 MB.',
+    lbl_receipt_type_error: 'Please upload a JPEG, PNG, WebP, or PDF file.',
+    lbl_receipt_size_error: 'File is too large — maximum size is 10 MB.',
+    lbl_receipt_required: 'Please upload your payment receipt.',
+    lbl_select_payment_method: 'Please select a payment method.',
+    lbl_receipt_upload_failed: 'We couldn\'t upload your receipt. Your reservation is still held — please try again.',
+    lbl_receipt_attach_failed: 'We couldn\'t save your receipt. Your reservation is still held — please try again.',
+    lbl_hold_expired: 'Your reservation hold has expired. Please start a new booking.',
+    lbl_payment_generic_error: 'Something went wrong. Your reservation is still held — please try again.',
+    lbl_uploading_receipt: 'Uploading receipt...',
+    lbl_submitting_payment: 'Submitting...',
+    lbl_submit_payment: 'Submit Payment',
+    lbl_payment_submitted_title: 'Payment Submitted',
+    lbl_payment_submitted_message: 'Your reservation is temporarily held while we verify your payment.',
+    lbl_payment_not_confirmed_notice: 'Your appointment is NOT confirmed until your payment is approved. You\'ll be notified once it is.',
+    lbl_hold_expiry_notice: 'Reservation hold expires in approximately 30 minutes if payment isn\'t verified.',
+    lbl_status_payment_pending: 'Payment Pending',
+    lbl_status_payment_rejected: 'Payment Rejected',
+    lbl_status_expired: 'Reservation Expired',
+    lbl_complete_payment: 'Complete Payment',
+    lbl_rejection_reason: 'Reason',
+    lbl_submit_new_payment: 'Submit New Payment',
+    lbl_book_again: 'Book Again',
+
+    // ─── Admin Payment Verification / Settings (Phase 4B) ───
+    lbl_payment_verification: 'Payment Verification',
+    lbl_filter_needs_review: 'Needs Review',
+    lbl_filter_all: 'All',
+    lbl_status_approved: 'Approved',
+    lbl_no_payments_found: 'No payments found for this filter.',
+    lbl_submitted: 'Submitted',
+    lbl_unknown: 'Unknown',
+    lbl_view_receipt: 'View Receipt',
+    lbl_approve: 'Approve',
+    lbl_reject: 'Reject',
+    lbl_payment_status_pending: 'Pending',
+    lbl_payment_status_approved: 'Approved',
+    lbl_payment_status_rejected: 'Rejected',
+    lbl_status_booking_pending_payment: 'Payment Pending',
+    lbl_status_booking_confirmed: 'Confirmed',
+    lbl_status_booking_payment_rejected: 'Payment Rejected',
+    lbl_status_booking_cancelled: 'Cancelled',
+    lbl_status_booking_completed: 'Completed',
+    lbl_status_booking_expired: 'Expired',
+    lbl_confirm_approve_title: 'Approve Payment?',
+    lbl_confirm_approve_desc: 'This will confirm the appointment and notify the customer.',
+    lbl_confirm_reject_title: 'Reject Payment?',
+    lbl_confirm_reject_desc: 'This will mark the payment as rejected. The customer will be able to submit a new payment.',
+    lbl_rejection_reason_placeholder: 'Explain why this payment is being rejected...',
+    lbl_rejection_reason_required: 'Please provide a rejection reason.',
+    lbl_payment_action_failed: 'Something went wrong. Please try again.',
+    lbl_receipt_unavailable: 'Receipt unavailable',
+    lbl_loading: 'Loading...',
+    lbl_open_in_new_tab: 'Open in new tab',
+    lbl_payment_settings: 'Payment Settings',
+    lbl_payment_settings_desc: 'Configure the booking amount and payment methods customers see during checkout.',
+    lbl_currency: 'Currency',
+    lbl_payment_not_ready_warning: 'Online payment isn\'t fully configured yet — customers will see a "not available" message until an amount and at least one enabled method are set.',
+    lbl_payment_methods: 'Payment Methods',
+    lbl_enabled: 'Enabled',
+    lbl_disabled: 'Disabled',
+    lbl_instructions: 'Instructions',
+    lbl_payment_settings_saved: 'Saved',
+    lbl_payment_settings_save_error: 'Failed to save. Please try again.',
+    lbl_use_payment_verification_tab: 'Manage this in the Payment Verification tab'
   },
   am: {
     nav_home: 'መነሻ',
@@ -502,7 +579,84 @@ const TRANSLATIONS = {
     lbl_no_products_added: 'እስካሁን ምንም ምርት አልታከለም። በድረ-ገጹ ላይ ለማሳየት የመጀመሪያ ምርትዎን ያክሉ!',
     lbl_upload_product_photo: 'የምርት ፎቶ ይስቀሉ / ይጣሉ',
     lbl_move_up: 'ወደ ላይ አንቀሳቅስ',
-    lbl_move_down: 'ወደ ታች አንቀሳቅስ'
+    lbl_move_down: 'ወደ ታች አንቀሳቅስ',
+
+    // ─── Payment (Phase 4A) ───
+    lbl_continuing: 'በመቀጠል ላይ...',
+    lbl_continue_to_payment: 'ወደ ክፍያ ይቀጥሉ',
+    lbl_payment_step_title: 'ክፍያ',
+    lbl_payment_step_desc: 'ክፍያዎን ለግምገማ ካስገቡ በኋላ የቀጠሮ ሰዓትዎ ይያዛል።',
+    lbl_payment_not_configured: 'የመስመር ላይ ክፍያ ገና አልተዘጋጀም። ይህን ቀጠሮ ለማስያዝ እባክዎ በቀጥታ ያግኙን።',
+    lbl_booking_amount: 'የሚከፈል መጠን',
+    lbl_payment_method: 'የክፍያ ዘዴ',
+    lbl_account_holder: 'የመለያ ባለቤት',
+    lbl_account_number: 'የመለያ ቁጥር',
+    lbl_upload_receipt: 'የክፍያ ደረሰኝ ይስቀሉ',
+    lbl_receipt_requirements: 'JPEG, PNG, WebP ወይም PDF — ከፍተኛ 10 MB።',
+    lbl_receipt_type_error: 'እባክዎ JPEG, PNG, WebP ወይም PDF ፋይል ይስቀሉ።',
+    lbl_receipt_size_error: 'ፋይሉ በጣም ትልቅ ነው — ከፍተኛ መጠን 10 MB ነው።',
+    lbl_receipt_required: 'እባክዎ የክፍያ ደረሰኝዎን ይስቀሉ።',
+    lbl_select_payment_method: 'እባክዎ የክፍያ ዘዴ ይምረጡ።',
+    lbl_receipt_upload_failed: 'ደረሰኝዎን መስቀል አልቻልንም። ቦታዎ አሁንም ተይዟል — እባክዎ እንደገና ይሞክሩ።',
+    lbl_receipt_attach_failed: 'ደረሰኝዎን ማስቀመጥ አልቻልንም። ቦታዎ አሁንም ተይዟል — እባክዎ እንደገና ይሞክሩ።',
+    lbl_hold_expired: 'የማስያዣ ጊዜዎ አልቋል። እባክዎ አዲስ ቀጠሮ ይጀምሩ።',
+    lbl_payment_generic_error: 'የሆነ ችግር ተፈጥሯል። ቦታዎ አሁንም ተይዟል — እባክዎ እንደገና ይሞክሩ።',
+    lbl_uploading_receipt: 'ደረሰኝ በመስቀል ላይ...',
+    lbl_submitting_payment: 'በማስገባት ላይ...',
+    lbl_submit_payment: 'ክፍያ አስገባ',
+    lbl_payment_submitted_title: 'ክፍያ ገብቷል',
+    lbl_payment_submitted_message: 'ክፍያዎን እስክናረጋግጥ ድረስ ቀጠሮዎ ለጊዜው ተይዟል።',
+    lbl_payment_not_confirmed_notice: 'ክፍያዎ እስኪፈቀድ ድረስ ቀጠሮዎ አልተረጋገጠም። ሲፈቀድ ይነገርዎታል።',
+    lbl_hold_expiry_notice: 'ክፍያው ካልተረጋገጠ የማስያዣ ጊዜው በግምት በ30 ደቂቃ ውስጥ ያበቃል።',
+    lbl_status_payment_pending: 'ክፍያ በመጠባበቅ ላይ',
+    lbl_status_payment_rejected: 'ክፍያ ውድቅ ተደርጓል',
+    lbl_status_expired: 'ማስያዣ ጊዜው አልቋል',
+    lbl_complete_payment: 'ክፍያ ያጠናቅቁ',
+    lbl_rejection_reason: 'ምክንያት',
+    lbl_submit_new_payment: 'አዲስ ክፍያ ያስገቡ',
+    lbl_book_again: 'እንደገና ያስይዙ',
+
+    // ─── Admin Payment Verification / Settings (Phase 4B) ───
+    lbl_payment_verification: 'የክፍያ ማረጋገጫ',
+    lbl_filter_needs_review: 'ግምገማ ይፈልጋል',
+    lbl_filter_all: 'ሁሉም',
+    lbl_status_approved: 'ጸድቋል',
+    lbl_no_payments_found: 'ለዚህ ማጣሪያ ምንም ክፍያ አልተገኘም።',
+    lbl_submitted: 'ገብቷል',
+    lbl_unknown: 'ያልታወቀ',
+    lbl_view_receipt: 'ደረሰኝ ይመልከቱ',
+    lbl_approve: 'አጽድቅ',
+    lbl_reject: 'ውድቅ አድርግ',
+    lbl_payment_status_pending: 'በመጠባበቅ ላይ',
+    lbl_payment_status_approved: 'ጸድቋል',
+    lbl_payment_status_rejected: 'ውድቅ ተደርጓል',
+    lbl_status_booking_pending_payment: 'ክፍያ በመጠባበቅ ላይ',
+    lbl_status_booking_confirmed: 'ተረጋግጧል',
+    lbl_status_booking_payment_rejected: 'ክፍያ ውድቅ ተደርጓል',
+    lbl_status_booking_cancelled: 'ተሰርዟል',
+    lbl_status_booking_completed: 'ተጠናቋል',
+    lbl_status_booking_expired: 'ጊዜው አልፏል',
+    lbl_confirm_approve_title: 'ክፍያ ይጽደቅ?',
+    lbl_confirm_approve_desc: 'ይህ ቀጠሮውን ያረጋግጣል እና ደንበኛውን ያሳውቃል።',
+    lbl_confirm_reject_title: 'ክፍያ ውድቅ ይደረግ?',
+    lbl_confirm_reject_desc: 'ይህ ክፍያውን ውድቅ ያደርገዋል። ደንበኛው አዲስ ክፍያ ማስገባት ይችላል።',
+    lbl_rejection_reason_placeholder: 'ይህ ክፍያ ለምን ውድቅ እንደተደረገ ያብራሩ...',
+    lbl_rejection_reason_required: 'እባክዎ የውድቅ ምክንያት ያስገቡ።',
+    lbl_payment_action_failed: 'የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።',
+    lbl_receipt_unavailable: 'ደረሰኝ አይገኝም',
+    lbl_loading: 'በመጫን ላይ...',
+    lbl_open_in_new_tab: 'በአዲስ ትር ይክፈቱ',
+    lbl_payment_settings: 'የክፍያ ቅንብሮች',
+    lbl_payment_settings_desc: 'ደንበኞች በክፍያ ጊዜ የሚያዩትን የቀጠሮ መጠን እና የክፍያ ዘዴዎች ያዋቅሩ።',
+    lbl_currency: 'ገንዘብ',
+    lbl_payment_not_ready_warning: 'የመስመር ላይ ክፍያ ገና ሙሉ በሙሉ አልተዘጋጀም — መጠን እና ቢያንስ አንድ የነቃ ዘዴ እስኪዘጋጅ ድረስ ደንበኞች "አይገኝም" የሚል መልዕክት ያያሉ።',
+    lbl_payment_methods: 'የክፍያ ዘዴዎች',
+    lbl_enabled: 'ነቅቷል',
+    lbl_disabled: 'ቦዝኗል',
+    lbl_instructions: 'መመሪያዎች',
+    lbl_payment_settings_saved: 'ተቀምጧል',
+    lbl_payment_settings_save_error: 'ማስቀመጥ አልተሳካም። እባክዎ እንደገና ይሞክሩ።',
+    lbl_use_payment_verification_tab: 'ይህንን በክፍያ ማረጋገጫ ትር ውስጥ ያስተዳድሩ'
   }
 };
 
@@ -797,6 +951,42 @@ export default function App() {
   const [formErrors, setFormErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // ─── PAYMENT (Phase 4A) ─────────────────────────────────────────────────
+  // Config loaded from Supabase — never invented client-side.
+  const [paymentMethods, setPaymentMethods] = useState([]); // ALL methods (admin manages all; customer UI filters to enabled)
+  const [paymentSettings, setPaymentSettings] = useState(null); // { booking_amount, currency }
+  const [paymentsList, setPaymentsList] = useState([]); // customer: own rows only; admin: all rows (RLS-scoped either way)
+  // The in-progress payment attempt for the booking currently being created.
+  // Kept minimal and localized to this flow — not a global store.
+  const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState('');
+  const [receiptFile, setReceiptFile] = useState(null);
+  const [receiptError, setReceiptError] = useState('');
+  const [isUploadingReceipt, setIsUploadingReceipt] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
+  // Once create_pending_booking succeeds, its ids live here so a failed
+  // upload/attach can be retried without ever calling create_pending_booking
+  // again (that RPC is also itself idempotent per customer+slot, but keeping
+  // the ids in state avoids relying on that idempotency for the common case).
+  const [pendingPayment, setPendingPayment] = useState(null); // { bookingId, paymentId, amount, currency }
+
+  // ─── PAYMENT VERIFICATION / SETTINGS (Phase 4B, admin-only) ────────────────
+  // Which payment_id currently has an approve/reject RPC in flight — keyed
+  // by id (not a single boolean) so one row's action can't disable another
+  // row's buttons, and used to both show a per-row spinner and hard-block a
+  // second click from firing a second RPC call.
+  const [paymentActionInFlight, setPaymentActionInFlight] = useState(null);
+  const [paymentActionError, setPaymentActionError] = useState('');
+  // Pending confirmation before an approve/reject actually fires (Part 3/4's
+  // required confirmation step) — { paymentId, action: 'approve'|'reject' }.
+  const [paymentConfirmDialog, setPaymentConfirmDialog] = useState(null);
+  const [rejectionReasonDraft, setRejectionReasonDraft] = useState('');
+  // The receipt currently open in the admin viewer. The signed URL here is
+  // short-lived and only ever kept in this transient component state —
+  // never written back to the database, never persisted.
+  const [receiptViewer, setReceiptViewer] = useState(null); // { url, mimeType, loading, error }
+  const [paymentSettingsSaveStatus, setPaymentSettingsSaveStatus] = useState('');
+  const [paymentMethodSaveStatus, setPaymentMethodSaveStatus] = useState('');
+
   // ─── GALLERY LIGHTBOX (mobile only, <768px) ────────────────────────────────
   // Tracks whether the viewport is currently in "mobile" mode (matches the
   // md: breakpoint at 768px) so the lightbox only ever opens on mobile and
@@ -949,11 +1139,17 @@ export default function App() {
     if (!user) return;
     (async () => {
       try {
-        const [settingsRes, servicesRes, teamRes, blockedRes] = await Promise.all([
+        const [settingsRes, servicesRes, teamRes, blockedRes, paymentMethodsRes, paymentSettingsRes] = await Promise.all([
           supabase.from('shop_settings').select('*').eq('id', 1).maybeSingle(),
           supabase.from('services').select('*').order('display_order'),
           supabase.from('team').select('*').order('display_order'),
           supabase.from('blocked_slots').select('*'),
+          // Payment config is public-readable. Fetch the full method list
+          // (including disabled ones) since the admin Payment Settings card
+          // needs to manage all of them — the customer-facing payment step
+          // filters to enabled-only itself, at render time.
+          supabase.from('payment_methods').select('*').order('display_order'),
+          supabase.from('payment_settings').select('*').eq('id', 1).maybeSingle(),
         ]);
 
         if (settingsRes.data) {
@@ -999,6 +1195,14 @@ export default function App() {
           setBlockedSlots(grouped);
         }
 
+        if (paymentMethodsRes.data) {
+          setPaymentMethods(paymentMethodsRes.data);
+        }
+
+        if (paymentSettingsRes.data) {
+          setPaymentSettings(paymentSettingsRes.data);
+        }
+
         setDbStatus('connected');
       } catch (err) {
         console.error('Supabase load error:', err);
@@ -1036,6 +1240,61 @@ export default function App() {
 
     return () => { supabase.removeChannel(channel); };
   }, [user]);
+
+  // ─── SUPABASE: load this customer's own payments (+ realtime) ─────────────
+  // RLS scopes this to the caller's own rows already — no extra filter
+  // needed. Used to show payment status in My Bookings and to detect an
+  // unfinished (receipt not yet uploaded) reservation to resume.
+  useEffect(() => {
+    if (!user) return;
+
+    const loadPayments = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('payments')
+          .select('*')
+          .order('submitted_at', { ascending: false });
+        if (!error && data) {
+          setPaymentsList(data);
+        }
+      } catch (err) {
+        console.error('Error loading payments:', err);
+      }
+    };
+    loadPayments();
+
+    const channel = supabase
+      .channel('payments-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'payments' }, () => {
+        loadPayments();
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [user]);
+
+  // ─── SUPABASE: keep payment_methods/payment_settings live ──────────────────
+  // These are public-readable config (no auth gating needed to load them —
+  // same as the initial fetch above). Realtime here means an owner's edit in
+  // the admin Payment Settings card reaches any customer already sitting on
+  // the payment step without them needing to refresh, using the same
+  // push-based pattern as every other realtime subscription in this file —
+  // not polling.
+  useEffect(() => {
+    const channel = supabase
+      .channel('payment-config-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'payment_methods' }, async () => {
+        const { data } = await supabase.from('payment_methods').select('*').order('display_order');
+        if (data) setPaymentMethods(data);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'payment_settings' }, async () => {
+        const { data } = await supabase.from('payment_settings').select('*').eq('id', 1).maybeSingle();
+        if (data) setPaymentSettings(data);
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, []);
 
   // ─── SUPABASE: load recent looks / Gallery — public: the shop_settings
   // effect above only runs when an admin is logged in, so ordinary
@@ -1147,6 +1406,7 @@ export default function App() {
     time: row.time_slot,
     status: row.status,
     userId: row.user_id,
+    customerId: row.customer_id,
     createdAt: row.created_at,
   });
   // The hero video renders on every device, phones included. We only ever
@@ -1230,6 +1490,52 @@ export default function App() {
     return () => clearInterval(intervalId);
   }, []);
 
+  // ─── Self-service expiry sweep (Phase 2.5) ─────────────────────────────────
+  // A customer's own abandoned pending_payment reservation is only "expired"
+  // lazily — nothing sweeps it automatically. This is the customer-side half
+  // of that design: whenever their own bookings load, AND once a minute
+  // while they sit on the page (via `nowTick`, the same clock the "past
+  // appointment" check above already uses — no page refresh needed), flip
+  // any pending_payment row that's aged past the 30-minute hold to
+  // 'expired' themselves. Allowed under the existing "customers can update
+  // own bookings" policy (unchanged) — 'expired' was never in the trigger's
+  // blocked set, since releasing your own hold doesn't grant anything.
+  useEffect(() => {
+    if (!user || !bookingsList.length) return;
+    const HOLD_MS = 30 * 60 * 1000;
+    const stale = bookingsList.filter(
+      b => b.status === 'pending_payment' && (Date.now() - new Date(b.createdAt).getTime() > HOLD_MS)
+    );
+    if (!stale.length) return;
+    const staleIds = stale.map(b => b.id);
+    (async () => {
+      try {
+        const { error } = await supabase
+          .from('bookings')
+          .update({ status: 'expired' })
+          .in('id', staleIds)
+          .eq('status', 'pending_payment');
+        if (error) throw error;
+
+        // Reflect it in local state immediately rather than waiting on the
+        // realtime round-trip — this is what actually makes My Bookings show
+        // "Reservation Expired" (and stop offering "Complete Payment") right
+        // away instead of only after a refresh or the next realtime event.
+        setBookingsList(prev =>
+          prev.map(b => (staleIds.includes(b.id) ? { ...b, status: 'expired' } : b))
+        );
+
+        // If the customer had this exact reservation open in the payment
+        // step when it expired out from under them, drop the stale
+        // reference so a retry can't be attempted against an
+        // already-expired booking.
+        setPendingPayment(prev => (prev && staleIds.includes(prev.bookingId) ? null : prev));
+      } catch (err) {
+        console.error('Error sweeping expired reservation:', err);
+      }
+    })();
+  }, [user, bookingsList, nowTick]);
+
   // Combines a booking's stored date ("YYYY-MM-DD") + time ("HH:MM", 24h,
   // same shape as booking_date/time_slot from Supabase) into a real Date in
   // the browser's own local timezone, then checks it against "now". This is
@@ -1244,15 +1550,41 @@ export default function App() {
     return appointmentDateTime.getTime() < nowTick;
   }, [nowTick]);
 
+  // "Mine" is primarily an ownership match on customer_id — the same key
+  // every RLS policy in this app already scopes on, set reliably by
+  // create_pending_booking/reschedule on every post-migration booking.
+  // Falling back to the historical email+phone match only for older rows
+  // that predate customer_id (it can be null on those). Matching by
+  // email+phone ALONE (the old behavior) was the actual bug here: it
+  // compares every booking against whatever contact info the *most
+  // recent* booking attempt saved to localStorage, so a customer who
+  // enters their phone slightly differently between two attempts (e.g.
+  // with vs. without a country code — exactly what happened when
+  // reproducing this) would see their earlier, still-relevant rejected
+  // booking silently vanish, even though nothing about their identity
+  // actually changed.
   const activeClientBookings = useMemo(
     () => bookingsList.filter(
-      b =>
-        b.email === savedEmail &&
-        b.phone === savedPhone &&
-        b.status !== "cancelled" &&
-        !isBookingPast(b.date, b.time)
+      b => {
+        const isMine = (b.customerId && user?.id && b.customerId === user.id)
+          || (b.email === savedEmail && b.phone === savedPhone);
+        return isMine && b.status !== "cancelled" && !isBookingPast(b.date, b.time);
+      }
     ),
-    [bookingsList, savedEmail, savedPhone, isBookingPast]
+    [bookingsList, savedEmail, savedPhone, isBookingPast, user]
+  );
+
+  // The most recent payment attempt for a given booking — payments.booking_id
+  // is intentionally not unique (a rejected/expired attempt is followed by a
+  // brand new row, never edited in place), so "current" means latest by
+  // submitted_at. Used for both status display and resume detection.
+  const latestPaymentForBooking = useCallback(
+    (bookingId) => {
+      const rows = paymentsList.filter(p => p.booking_id === bookingId);
+      if (!rows.length) return null;
+      return rows.reduce((a, b) => (new Date(a.submitted_at) > new Date(b.submitted_at) ? a : b));
+    },
+    [paymentsList]
   );
 
   // Products, sorted by display order. Previously this exact
@@ -1310,6 +1642,41 @@ export default function App() {
     return !isTimeSlotAvailable(barberId, date, time);
   };
 
+  // ─── "ANY AVAILABLE BARBER" RESOLUTION ─────────────────────────────────────
+  // "any" is a UI convenience value, never a real barber — the DB's slot
+  // protection (both booking_availability and the unique_active_booking_slot
+  // index) is keyed on the actual barber_id, so a reservation must never be
+  // created or rescheduled with barber_id literally set to "any": that would
+  // let two different "any" customers collide with each other while real
+  // barbers sit free, and would leave the shop with no real barber assigned
+  // at all. This resolves "any" to one specific, actually-free real barber
+  // right before the reservation is committed (booking creation or
+  // reschedule) — using a fresh query rather than the display-only
+  // bookedSlots state, the same way the existing conflict re-check already
+  // does for a specifically-chosen barber. Returns null if no real barber is
+  // actually free (a genuine conflict, handled the same way as any other).
+  const resolveAnyBarber = async (date, time, excludeBookingId) => {
+    const realBarbers = content.team;
+    if (!realBarbers.length) return null;
+
+    const { data, error } = await supabase
+      .from('booking_availability')
+      .select('id, barber_id')
+      .in('barber_id', realBarbers.map(b => b.id))
+      .eq('booking_date', date)
+      .eq('time_slot', time);
+    if (error) throw error;
+
+    const bookedBarberIds = new Set(
+      (data || []).filter(row => row.id !== excludeBookingId).map(row => row.barber_id)
+    );
+    const blockedBarberIds = new Set(
+      realBarbers.filter(b => getBlockedTimesForBarber(b.id, date).includes(time)).map(b => b.id)
+    );
+
+    return realBarbers.find(b => !bookedBarberIds.has(b.id) && !blockedBarberIds.has(b.id)) || null;
+  };
+
   // ─── ONE APPOINTMENT PER CUSTOMER PER DAY ─────────────────────────────────
   // A customer (identified by phone number) may only hold one active
   // appointment per calendar day; they reschedule the existing one instead
@@ -1338,6 +1705,62 @@ export default function App() {
     setIsLoadingAvailability(true);
     let cancelled = false;
     const timeoutId = setTimeout(async () => {
+      if (formData.barberId === 'any') {
+        // "any" is not a real barber_id — querying booking_availability for
+        // it directly would be meaningless (nothing is ever actually booked
+        // under that value). Instead, one batched query across every real
+        // barber for this date, then a slot counts as available for "Any
+        // Barber" if at least one real barber is free for it — unavailable
+        // only when every real barber is booked or blocked for it.
+        const realBarbers = content.team;
+        const realBarberIds = realBarbers.map(b => b.id);
+
+        const { data, error } = realBarberIds.length
+          ? await supabase
+              .from('booking_availability')
+              .select('id, barber_id, time_slot')
+              .in('barber_id', realBarberIds)
+              .eq('booking_date', formData.date)
+          : { data: [], error: null };
+
+        if (cancelled) return;
+
+        if (error) {
+          console.error('Error loading availability:', error);
+          setIsLoadingAvailability(false);
+          return;
+        }
+
+        const rows = (data || []).filter(row => row.id !== formData.id);
+
+        // Same bookedSlots shape as the single-barber path below, populated
+        // per real barber from this one query — keeps the existing
+        // getBookedTimesForBarber/checkBookingConflict data consistent for
+        // any code that looks up a specific real barber's own key, at no
+        // extra query cost.
+        setBookedSlots(prev => {
+          const next = { ...prev };
+          realBarberIds.forEach(id => {
+            const key = `${id}-${formData.date}`;
+            next[key] = rows.filter(row => row.barber_id === id).map(row => row.time_slot);
+          });
+          return next;
+        });
+
+        const available = workingHourSlots.filter(slot => {
+          const blockedForSlot = realBarberIds.filter(id =>
+            getBlockedTimesForBarber(id, formData.date).includes(slot)
+          );
+          const bookedForSlot = new Set(
+            rows.filter(row => row.time_slot === slot).map(row => row.barber_id)
+          );
+          return realBarberIds.some(id => !bookedForSlot.has(id) && !blockedForSlot.includes(id));
+        });
+        setSelectedBarberAvailability(available);
+        setIsLoadingAvailability(false);
+        return;
+      }
+
       // Get booked times for selected barber and date directly from
       // booking_availability (source of truth), excluding the booking
       // currently being rescheduled (if any) — same exclusion the old
@@ -1377,7 +1800,7 @@ export default function App() {
     }, 300); // Small delay for visual feedback
 
     return () => { cancelled = true; clearTimeout(timeoutId); };
-  }, [formData.barberId, formData.date, isBookingModalOpen, workingHourSlots]);
+  }, [formData.barberId, formData.date, isBookingModalOpen, workingHourSlots, content.team]);
    useEffect(() => {
   AOS.init({
     duration: 800,
@@ -2316,97 +2739,80 @@ useEffect(() => {
         }
       }
 
-      let data, error;
-
-if (formData.id) {
-  // Reschedule existing booking
-  ({ data, error } = await supabase
-    .from('bookings')
-    .update({
-      customer_name: formData.name,
-      name: formData.name,
-      phone: formData.phone,
-      email: formData.email,
-      service_id: formData.serviceId,
-      service_name: selectedService?.name || t('lbl_unknown_service'),
-      barber_id: formData.barberId,
-      barber_name: barberName,
-      booking_date: formData.date,
-      time_slot: formData.time,
-    })
-    .eq('id', formData.id)
-    .select()
-    .single());
-} else {
-  // Create a new booking
-  ({ data, error } = await supabase
-    .from('bookings')
-    .insert({
-      customer_name: formData.name,
-      name: formData.name,
-      phone: formData.phone,
-      email: formData.email,
-      service_id: formData.serviceId,
-      service_name: selectedService?.name || t('lbl_unknown_service'),
-      barber_id: formData.barberId,
-      barber_name: barberName,
-      booking_date: formData.date,
-      time_slot: formData.time,
-      status: 'confirmed',
-      user_id: user?.id || null,
-      customer_id: user?.id || null,
-    })
-    .select()
-    .single());
-}
-
-      if (error) {
-        // Postgres unique_violation = code 23505 — someone else just took this slot
-        if (error.code === '23505') {
-          setFormErrors({ time: t('lbl_conflict_error') });
-          setStep(3);
-          return;
+      // Rescheduling an existing booking is unchanged — it's a direct,
+      // immediate update, never routed through the payment flow. A
+      // confirmed/paid booking being rescheduled stays exactly as
+      // confirmed/paid; a reschedule never touches payment state at all.
+      if (formData.id) {
+        // Resolve "any" to a real, actually-free barber before writing —
+        // the stored barber_id must never literally be "any" (see
+        // resolveAnyBarber above).
+        let resolvedBarberId = formData.barberId;
+        let resolvedBarberName = barberName;
+        if (formData.barberId === 'any') {
+          const freeBarber = await resolveAnyBarber(formData.date, formData.time, formData.id);
+          if (!freeBarber) {
+            setFormErrors({ time: t('lbl_conflict_error') });
+            setStep(3);
+            return;
+          }
+          resolvedBarberId = freeBarber.id;
+          resolvedBarberName = freeBarber.name;
         }
-        throw error;
+
+        const { data, error } = await supabase
+          .from('bookings')
+          .update({
+            customer_name: formData.name,
+            name: formData.name,
+            phone: formData.phone,
+            email: formData.email,
+            service_id: formData.serviceId,
+            service_name: selectedService?.name || t('lbl_unknown_service'),
+            barber_id: resolvedBarberId,
+            barber_name: resolvedBarberName,
+            booking_date: formData.date,
+            time_slot: formData.time,
+          })
+          .eq('id', formData.id)
+          .select()
+          .single();
+
+        if (error) {
+          // Postgres unique_violation = code 23505 — someone else just took this slot
+          if (error.code === '23505') {
+            setFormErrors({ time: t('lbl_conflict_error') });
+            setStep(3);
+            return;
+          }
+          throw error;
+        }
+
+        const newBooking = mapBookingFromDb(data);
+        setBookingsList(prev => prev.map(b => (b.id === formData.id ? newBooking : b)));
+
+        localStorage.setItem("kemekem_customer_email", formData.email);
+        localStorage.setItem("kemekem_customer_phone", formData.phone);
+        localStorage.setItem("customerEmail", formData.email);
+        localStorage.setItem("customerPhone", formData.phone);
+        setSavedEmail(formData.email);
+        setSavedPhone(formData.phone);
+
+        setStep(5);
+        setTimeout(() => {
+          setIsBookingModalOpen(false);
+          setStep(1);
+          setFormData({ serviceId: '', barberId: '', date: '', time: '', name: '', phone: '', email: '' });
+        }, 5000);
+        return;
       }
 
-      const newBooking = mapBookingFromDb(data);
-      localStorage.setItem("kemekem_customer_email", formData.email);
-      localStorage.setItem("kemekem_customer_phone", formData.phone);
-
-if (formData.id) {
-  // Replace the existing booking in the list
-  setBookingsList(prev =>
-    prev.map(b => b.id === formData.id ? newBooking : b)
-  );
-} else {
-  // Add a new booking
-  setBookingsList(prev => [newBooking, ...prev]);
-}
-  // Save customer info for future visits
-  localStorage.setItem("customerEmail", formData.email);
-  localStorage.setItem("customerPhone", formData.phone);
-  setSavedEmail(formData.email);
-  setSavedPhone(formData.phone);
-
-
-      setStep(5);
-
-setTimeout(() => {
-  setIsBookingModalOpen(false);
-
-  setStep(1);
-
-  setFormData({
-    serviceId: '',
-    barberId: '',
-    date: '',
-    time: '',
-    name: '',
-    phone: '',
-    email: '',
-  });
-}, 5000);
+      // A brand-new booking no longer writes to the database here at all —
+      // it's payment-gated now. This just confirms the slot still looks
+      // free (instant UX feedback) and advances to the payment step; the
+      // actual reservation is created by create_pending_booking once a
+      // payment method + receipt are supplied (handlePaymentSubmit below).
+      setStep('payment');
     } catch (error) {
       console.error("Booking error:", error.message);
       setFormErrors({ time: 'Something went wrong. Please try again.' });
@@ -2414,6 +2820,224 @@ setTimeout(() => {
       setIsSubmitting(false);
     }
   }
+
+  const acceptedReceiptTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+  const MAX_RECEIPT_BYTES = 10 * 1024 * 1024; // 10 MB — matches the bucket's real server-side limit
+
+  // Client-side check only, for instant feedback — the payment-receipts
+  // bucket's own file_size_limit/allowed_mime_types are the real boundary.
+  const handleReceiptFileChange = (file) => {
+    setReceiptError('');
+    if (!file) { setReceiptFile(null); return; }
+    if (!acceptedReceiptTypes.includes(file.type)) {
+      setReceiptError(t('lbl_receipt_type_error'));
+      setReceiptFile(null);
+      return;
+    }
+    if (file.size > MAX_RECEIPT_BYTES) {
+      setReceiptError(t('lbl_receipt_size_error'));
+      setReceiptFile(null);
+      return;
+    }
+    setReceiptFile(file);
+  };
+
+  // Uploads the receipt for an already-created pending booking/payment and
+  // calls attach_receipt. Split out so both the initial submit and a later
+  // retry (upload failed, or attach failed, or resuming after a refresh)
+  // call the exact same path — never a bespoke retry implementation.
+  const uploadReceiptAndAttach = async (bookingId, paymentId) => {
+    const ext = (receiptFile.name.split('.').pop() || 'bin').toLowerCase();
+    const path = `${user.id}/${bookingId}/${paymentId}-receipt.${ext}`;
+
+    const { error: uploadErr } = await supabase.storage
+      .from('payment-receipts')
+      .upload(path, receiptFile, { upsert: true, contentType: receiptFile.type });
+    if (uploadErr) {
+      throw new Error(t('lbl_receipt_upload_failed'));
+    }
+
+    const { data: attachData, error: attachErr } = await supabase.rpc('attach_receipt', {
+      p_payment_id: paymentId,
+      p_receipt_path: path,
+      p_receipt_mime_type: receiptFile.type,
+      p_receipt_size_bytes: receiptFile.size,
+    });
+    if (attachErr) {
+      throw new Error(t('lbl_receipt_attach_failed'));
+    }
+
+    const result = Array.isArray(attachData) ? attachData[0] : attachData;
+    if (result?.result_status === 'expired') {
+      setPendingPayment(null);
+      setPaymentError(t('lbl_hold_expired'));
+      setStep(3);
+      return false;
+    }
+    // 'ok' and 'already_submitted' both mean the receipt is attached —
+    // already_submitted just means a previous attempt actually landed.
+    return true;
+  };
+
+  // The actual reservation-creation authority. Client-side conflict/duplicate
+  // checks already ran in handleBookingSubmit above (or were skipped when
+  // resuming) purely for UX — this RPC call, backed by the unique index, is
+  // what really decides whether the slot is taken.
+  const handlePaymentSubmit = async () => {
+    setPaymentError('');
+    if (!selectedPaymentMethodId) {
+      setPaymentError(t('lbl_select_payment_method'));
+      return;
+    }
+    if (!receiptFile) {
+      setPaymentError(t('lbl_receipt_required'));
+      return;
+    }
+    setIsSubmitting(true);
+    setIsUploadingReceipt(true);
+    try {
+      let booking = pendingPayment;
+
+      if (!booking) {
+        const selectedService = content.services.find(s => s.id === formData.serviceId);
+        const selectedBarber = content.team.find(b => b.id === formData.barberId);
+        let resolvedBarberId = formData.barberId;
+        let resolvedBarberName = formData.barberId === 'any' ? t('lbl_any_available_barber') : (selectedBarber?.name || t('lbl_unknown_barber'));
+
+        // Resolve "any" to a real, actually-free barber before this ever
+        // reaches create_pending_booking — the stored barber_id must never
+        // literally be "any" (see resolveAnyBarber above).
+        if (formData.barberId === 'any') {
+          const freeBarber = await resolveAnyBarber(formData.date, formData.time, null);
+          if (!freeBarber) {
+            setPaymentError(t('lbl_conflict_error'));
+            setStep(3);
+            return;
+          }
+          resolvedBarberId = freeBarber.id;
+          resolvedBarberName = freeBarber.name;
+        }
+
+        const { data, error } = await supabase.rpc('create_pending_booking', {
+          p_barber_id: resolvedBarberId,
+          p_barber_name: resolvedBarberName,
+          p_booking_date: formData.date,
+          p_time_slot: formData.time,
+          p_service_id: formData.serviceId,
+          p_service_name: selectedService?.name || t('lbl_unknown_service'),
+          p_name: formData.name,
+          p_phone: formData.phone,
+          p_email: formData.email,
+          p_payment_method: selectedPaymentMethodId,
+        });
+
+        if (error) {
+          if (error.code === '23505') {
+            setPaymentError(t('lbl_conflict_error'));
+            setStep(3);
+            return;
+          }
+          throw error;
+        }
+
+        const row = Array.isArray(data) ? data[0] : data;
+        booking = { bookingId: row.booking_id, paymentId: row.payment_id, amount: row.amount };
+        setPendingPayment(booking);
+
+        // Reservation exists now (even though not yet confirmed) — reflect
+        // it in My Bookings immediately and remember this customer, exactly
+        // as the old direct-insert flow used to.
+        localStorage.setItem("customerEmail", formData.email);
+        localStorage.setItem("customerPhone", formData.phone);
+        localStorage.setItem("kemekem_customer_email", formData.email);
+        localStorage.setItem("kemekem_customer_phone", formData.phone);
+        setSavedEmail(formData.email);
+        setSavedPhone(formData.phone);
+      }
+
+      const attached = await uploadReceiptAndAttach(booking.bookingId, booking.paymentId);
+      if (!attached) return; // hold expired — already handled inside the helper
+
+      setPendingPayment(null);
+      setReceiptFile(null);
+      setSelectedPaymentMethodId('');
+      setStep('submitted');
+      setTimeout(() => {
+        setIsBookingModalOpen(false);
+        setStep(1);
+        setFormData({ serviceId: '', barberId: '', date: '', time: '', name: '', phone: '', email: '' });
+      }, 6000);
+    } catch (err) {
+      console.error('Payment submission error:', err);
+      // booking/payment ids (if created) stay in `pendingPayment` state on
+      // purpose — retrying calls uploadReceiptAndAttach again against the
+      // SAME booking/payment rather than create_pending_booking creating a
+      // second reservation.
+      setPaymentError(err.message || t('lbl_payment_generic_error'));
+    } finally {
+      setIsSubmitting(false);
+      setIsUploadingReceipt(false);
+    }
+  };
+
+  // Reopens the modal directly at the payment step for an existing
+  // pending_payment booking whose receipt was never uploaded — never calls
+  // create_pending_booking again, just resumes the same booking/payment ids.
+  const handleResumePayment = (booking, payment) => {
+    setFormData({
+      serviceId: content.services.find(s => s.name === booking.serviceName)?.id || '',
+      barberId: content.team.find(m => m.name === booking.barberName)?.id || 'any',
+      date: booking.date,
+      time: booking.time,
+      name: booking.name,
+      phone: booking.phone,
+      email: booking.email,
+    });
+    setPendingPayment({ bookingId: booking.id, paymentId: payment.id, amount: payment.amount });
+    setSelectedPaymentMethodId(payment.payment_method || '');
+    setPaymentError('');
+    setReceiptFile(null);
+    setStep('payment');
+    setIsBookingModalOpen(true);
+  };
+
+  // Starting a fresh payment submission after a rejection or an expired
+  // hold — a genuinely new reservation attempt (new booking + new payment),
+  // per the approved Phase 2.5 design, not an edit of the old row. Re-opens
+  // at the date/time step so the customer can confirm the slot is still
+  // what they want before it's re-contested.
+  const handleStartNewPaymentAttempt = (booking) => {
+    setFormData({
+      serviceId: content.services.find(s => s.name === booking.serviceName)?.id || '',
+      barberId: content.team.find(m => m.name === booking.barberName)?.id || 'any',
+      date: booking.date,
+      time: booking.time,
+      name: booking.name,
+      phone: booking.phone,
+      email: booking.email,
+    });
+    setPendingPayment(null);
+    setSelectedPaymentMethodId('');
+    setPaymentError('');
+    setReceiptFile(null);
+    setStep(3);
+    setIsBookingModalOpen(true);
+  };
+
+  // Closing the modal mid-payment-attempt deliberately drops the local
+  // pendingPayment/receipt state rather than leaving it lying around — if
+  // the customer comes back, the per-row "Complete Payment" action in My
+  // Bookings (backed by fresh DB state, not stale local state) picks the
+  // same unfinished reservation back up properly.
+  const handleCloseBookingModal = () => {
+    if (isSubmitting) return;
+    setIsBookingModalOpen(false);
+    setPendingPayment(null);
+    setReceiptFile(null);
+    setReceiptError('');
+    setSelectedPaymentMethodId('');
+    setPaymentError('');
+  };
 
   const handleCancelBooking = async (bookingId) => {
     try {
@@ -2448,6 +3072,135 @@ if (!data || data.length === 0) {
       console.error("Dashboard change error:", err);
       setUploadError('Failed to update booking status: ' + err.message);
       setTimeout(() => setUploadError(''), 4000);
+    }
+  };
+
+  // ─── PAYMENT VERIFICATION (Phase 4B, admin-only) ───────────────────────────
+  // Approval/rejection are never direct table writes from the frontend —
+  // both go exclusively through the existing server-side RPCs, which are
+  // the sole authority for these transitions (the bookings trigger from
+  // Phase 3 would reject a direct client update to 'confirmed'/
+  // 'payment_rejected' from a non-admin anyway, but these RPCs are also
+  // what atomically updates both `payments` and `bookings` together).
+  const handleApprovePayment = async (paymentId) => {
+    if (paymentActionInFlight) return; // hard-blocks a second click firing a second RPC call
+    setPaymentActionInFlight(paymentId);
+    setPaymentActionError('');
+    try {
+      const { error } = await supabase.rpc('approve_payment', { p_payment_id: paymentId });
+      if (error) throw error;
+
+      // Optimistic local update so the admin list reflects it immediately —
+      // the existing bookings/payments realtime subscriptions will also
+      // reconcile shortly after, this just removes any perceptible delay.
+      const payment = paymentsList.find(p => p.id === paymentId);
+      setPaymentsList(prev => prev.map(p => (p.id === paymentId ? { ...p, status: 'approved', reviewed_at: new Date().toISOString() } : p)));
+      if (payment) {
+        setBookingsList(prev => prev.map(b => (b.id === payment.booking_id ? { ...b, status: 'confirmed' } : b)));
+      }
+      setPaymentConfirmDialog(null);
+    } catch (err) {
+      console.error('Error approving payment:', err);
+      setPaymentActionError(t('lbl_payment_action_failed'));
+    } finally {
+      setPaymentActionInFlight(null);
+    }
+  };
+
+  const handleRejectPayment = async (paymentId, reason) => {
+    if (paymentActionInFlight) return;
+    if (!reason || !reason.trim()) {
+      setPaymentActionError(t('lbl_rejection_reason_required'));
+      return;
+    }
+    setPaymentActionInFlight(paymentId);
+    setPaymentActionError('');
+    try {
+      const { error } = await supabase.rpc('reject_payment', { p_payment_id: paymentId, p_reason: reason.trim() });
+      if (error) throw error;
+
+      const payment = paymentsList.find(p => p.id === paymentId);
+      setPaymentsList(prev => prev.map(p => (p.id === paymentId ? { ...p, status: 'rejected', rejection_reason: reason.trim(), reviewed_at: new Date().toISOString() } : p)));
+      if (payment) {
+        setBookingsList(prev => prev.map(b => (b.id === payment.booking_id ? { ...b, status: 'payment_rejected' } : b)));
+      }
+      setPaymentConfirmDialog(null);
+      setRejectionReasonDraft('');
+    } catch (err) {
+      console.error('Error rejecting payment:', err);
+      setPaymentActionError(t('lbl_payment_action_failed'));
+      // Deliberately not touching paymentsList/bookingsList here — a failed
+      // rejection must never leave the UI showing a state that didn't
+      // actually happen.
+    } finally {
+      setPaymentActionInFlight(null);
+    }
+  };
+
+  // Receipts live in a private bucket and are never made public — this is
+  // the only way an admin ever sees one: a short-lived signed URL, minted
+  // on demand, kept only in transient component state, never written
+  // anywhere. `is_admin()`-gated storage RLS is what actually authorizes
+  // this call; there is no separate client-side permission check to bypass.
+  const RECEIPT_SIGNED_URL_TTL_SECONDS = 60;
+  const handleViewReceipt = async (payment) => {
+    if (!payment?.receipt_path) {
+      setReceiptViewer({ url: null, mimeType: null, loading: false, error: t('lbl_receipt_unavailable') });
+      return;
+    }
+    setReceiptViewer({ url: null, mimeType: payment.receipt_mime_type, loading: true, error: '' });
+    try {
+      const { data, error } = await supabase.storage
+        .from('payment-receipts')
+        .createSignedUrl(payment.receipt_path, RECEIPT_SIGNED_URL_TTL_SECONDS);
+      if (error) throw error;
+      setReceiptViewer({ url: data.signedUrl, mimeType: payment.receipt_mime_type, loading: false, error: '' });
+    } catch (err) {
+      console.error('Error generating receipt URL:', err);
+      setReceiptViewer({ url: null, mimeType: null, loading: false, error: t('lbl_receipt_unavailable') });
+    }
+  };
+  const closeReceiptViewer = () => setReceiptViewer(null);
+
+  // ─── PAYMENT SETTINGS (Phase 4B, admin-only) ───────────────────────────────
+  // Same defaultValue+onBlur pattern as saveGeneralSettings, against the
+  // dedicated payment_settings/payment_methods tables rather than
+  // shop_settings — matches the Phase 2 design (kept separate on purpose,
+  // not merged in here).
+  const savePaymentSettings = async (updates) => {
+    if ('booking_amount' in updates) {
+      const n = Number(updates.booking_amount);
+      if (!Number.isFinite(n) || n < 0) {
+        setPaymentSettingsSaveStatus('error');
+        setTimeout(() => setPaymentSettingsSaveStatus(''), 3000);
+        return; // never silently coerce an invalid amount to 0 — just refuse the write
+      }
+      updates = { ...updates, booking_amount: n };
+    }
+    try {
+      const { error } = await supabase.from('payment_settings').update(updates).eq('id', 1);
+      if (error) throw error;
+      setPaymentSettings(prev => ({ ...prev, ...updates }));
+      setPaymentSettingsSaveStatus('saved');
+    } catch (err) {
+      console.error('Error saving payment settings:', err);
+      setPaymentSettingsSaveStatus('error');
+    } finally {
+      setTimeout(() => setPaymentSettingsSaveStatus(''), 3000);
+    }
+  };
+
+  const savePaymentMethod = async (id, updates) => {
+    try {
+      const { error } = await supabase.from('payment_methods').update(updates).eq('id', id);
+      if (error) throw error;
+      setPaymentMethods(prev => prev.map(m => (m.id === id ? { ...m, ...updates } : m)));
+      setPaymentMethodSaveStatus('saved');
+    } catch (err) {
+      console.error('Error saving payment method:', err);
+      setPaymentMethodSaveStatus('error');
+    } finally {
+      setTimeout(() => setPaymentMethodSaveStatus(''), 3000);
     }
   };
 
@@ -3967,11 +4720,57 @@ hover:shadow-[0_0_35px_rgba(245,158,11,0.45)]
                             <Clock size={12} /> {b.date} {t('lbl_at')} {formatTime(b.time, timeFormatSetting)}
                           </p>
                         </div>
+                        <div className="flex flex-col items-stretch md:items-end gap-2 w-full md:w-auto">
                         <div className="flex items-center gap-2.5 md:gap-3 w-full md:w-auto">
                           {b.status === 'cancelled' ? (
                             <span className="text-xs px-3 py-1.5 bg-red-500/10 text-red-500 border border-red-500/20 rounded-full font-bold">{t('lbl_status_cancelled')}</span>
                           ) : b.status === 'completed' ? (
                             <span className="text-xs px-3 py-1.5 bg-green-500/10 text-green-500 border border-green-500/20 rounded-full font-bold flex items-center gap-1"><CheckCircle size={12}/> {t('lbl_status_groomed')}</span>
+                          ) : b.status === 'pending_payment' ? (
+                            <>
+                              <span className="text-xs px-3 py-1.5 bg-amber-500/10 text-amber-400 border border-amber-500/20 rounded-full font-bold flex items-center gap-1"><Clock size={12}/> {t('lbl_status_payment_pending')}</span>
+                              {(() => {
+                                const payment = latestPaymentForBooking(b.id);
+                                if (payment && !payment.receipt_path) {
+                                  return (
+                                    <button
+                                      onClick={() => handleResumePayment(b, payment)}
+                                      className="flex-1 md:flex-initial text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-zinc-950 px-3.5 py-2.5 rounded-lg transition-colors"
+                                    >
+                                      {t('lbl_complete_payment')}
+                                    </button>
+                                  );
+                                }
+                                return (
+                                  <button
+                                    onClick={() => handleCancelBooking(b.id)}
+                                    className="flex-1 md:flex-initial text-xs font-semibold bg-red-500/10 hover:bg-red-500/20 text-red-500 px-3.5 py-2.5 rounded-lg border border-red-500/20 transition-colors"
+                                  >
+                                    {t('lbl_cancel')}
+                                  </button>
+                                );
+                              })()}
+                            </>
+                          ) : b.status === 'payment_rejected' ? (
+                            <>
+                              <span className="text-xs px-3 py-1.5 bg-red-500/10 text-red-500 border border-red-500/20 rounded-full font-bold">{t('lbl_status_payment_rejected')}</span>
+                              <button
+                                onClick={() => handleStartNewPaymentAttempt(b)}
+                                className="flex-1 md:flex-initial text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-zinc-950 px-3.5 py-2.5 rounded-lg transition-colors"
+                              >
+                                {t('lbl_submit_new_payment')}
+                              </button>
+                            </>
+                          ) : b.status === 'expired' ? (
+                            <>
+                              <span className="text-xs px-3 py-1.5 bg-zinc-700/40 text-zinc-400 border border-zinc-600/30 rounded-full font-bold">{t('lbl_status_expired')}</span>
+                              <button
+                                onClick={() => handleStartNewPaymentAttempt(b)}
+                                className="flex-1 md:flex-initial text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-zinc-950 px-3.5 py-2.5 rounded-lg transition-colors"
+                              >
+                                {t('lbl_book_again')}
+                              </button>
+                            </>
                           ) : (
                             <>
                               <button 
@@ -4001,6 +4800,12 @@ hover:shadow-[0_0_35px_rgba(245,158,11,0.45)]
                               </button>
                             </>
                           )}
+                        </div>
+                        {b.status === 'payment_rejected' && latestPaymentForBooking(b.id)?.rejection_reason && (
+                          <p className="text-xs text-red-400/80 md:text-right">
+                            {t('lbl_rejection_reason')}: {latestPaymentForBooking(b.id).rejection_reason}
+                          </p>
+                        )}
                         </div>
                       </div>
                     ))}
@@ -4452,6 +5257,24 @@ text-white
             timeFormatSetting={timeFormatSetting}
             uploadError={uploadError}
             user={user}
+            paymentsList={paymentsList}
+            paymentMethods={paymentMethods}
+            paymentSettings={paymentSettings}
+            handleApprovePayment={handleApprovePayment}
+            handleRejectPayment={handleRejectPayment}
+            handleViewReceipt={handleViewReceipt}
+            closeReceiptViewer={closeReceiptViewer}
+            receiptViewer={receiptViewer}
+            paymentActionInFlight={paymentActionInFlight}
+            paymentActionError={paymentActionError}
+            paymentConfirmDialog={paymentConfirmDialog}
+            setPaymentConfirmDialog={setPaymentConfirmDialog}
+            rejectionReasonDraft={rejectionReasonDraft}
+            setRejectionReasonDraft={setRejectionReasonDraft}
+            savePaymentSettings={savePaymentSettings}
+            savePaymentMethod={savePaymentMethod}
+            paymentSettingsSaveStatus={paymentSettingsSaveStatus}
+            paymentMethodSaveStatus={paymentMethodSaveStatus}
             />
           </React.Suspense>}
 
@@ -4460,7 +5283,7 @@ text-white
           <div className="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-4">
             <div
               className={`absolute inset-0 bg-black/70 backdrop-blur-xl transition-opacity duration-300 ${isBookingModalVisible ? 'opacity-100' : 'opacity-0'}`}
-              onClick={() => !isSubmitting && setIsBookingModalOpen(false)}
+              onClick={() => !isSubmitting && handleCloseBookingModal()}
             />
             <div
               ref={bookingModalRef}
@@ -4472,7 +5295,7 @@ text-white
             >
               <div className="flex items-center justify-between border-b border-white/10 bg-white/5 px-5 py-4 md:px-8 md:py-6 backdrop-blur-xl">
                 <h2 id="booking-modal-title" className="text-lg md:text-2xl font-bold text-white">{t('lbl_book_appointment_header')}</h2>
-                <button onClick={() => !isSubmitting && setIsBookingModalOpen(false)} aria-label={t('lbl_cancel_btn')} className="rounded-full border border-white/10 bg-white/5 p-1.5 md:p-2 text-zinc-400 transition-all duration-300 hover:rotate-90 hover:border-amber-400 hover:bg-amber-500/10 hover:text-amber-400">
+                <button onClick={() => !isSubmitting && handleCloseBookingModal()} aria-label={t('lbl_cancel_btn')} className="rounded-full border border-white/10 bg-white/5 p-1.5 md:p-2 text-zinc-400 transition-all duration-300 hover:rotate-90 hover:border-amber-400 hover:bg-amber-500/10 hover:text-amber-400">
                   <X size={20} className="md:w-6 md:h-6" />
                 </button>
               </div>
@@ -4875,12 +5698,141 @@ ${
                         {isSubmitting ? (
   <>
     <div className="w-4 h-4 border-2 border-zinc-950/30 border-t-zinc-950 rounded-full animate-spin" />
-    {t('lbl_confirming')}
+    {formData.id ? t('lbl_confirming') : t('lbl_continuing')}
   </>
 ) : (
-  t('lbl_confirm')
+  formData.id ? t('lbl_confirm') : t('lbl_continue_to_payment')
 )}
                       </button>
+                    </div>
+                  </div>
+                )}
+
+                {step === 'payment' && (() => {
+                  const amount = pendingPayment?.amount ?? paymentSettings?.booking_amount;
+                  const currency = paymentSettings?.currency || 'ETB';
+                  const enabledPaymentMethods = paymentMethods.filter(m => m.is_enabled);
+                  const paymentReady = enabledPaymentMethods.length > 0 && Number.isFinite(Number(paymentSettings?.booking_amount)) && Number(paymentSettings?.booking_amount) > 0;
+                  const selectedMethod = enabledPaymentMethods.find(m => m.id === selectedPaymentMethodId);
+                  return (
+                    <div>
+                      <div className="mb-3 md:mb-4">
+                        <h3 className="text-lg md:text-xl font-bold text-white mb-1">{t('lbl_payment_step_title')}</h3>
+                        <p className="text-zinc-400 text-sm mt-1">{t('lbl_payment_step_desc')}</p>
+                      </div>
+
+                      {!paymentReady ? (
+                        <div className="rounded-xl md:rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 md:p-6 text-amber-100 text-sm leading-relaxed mb-4">
+                          {t('lbl_payment_not_configured')}
+                        </div>
+                      ) : (
+                        <>
+                          <div className="rounded-xl md:rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl p-4 md:p-5 mb-4 flex items-center justify-between">
+                            <span className="text-xs font-bold uppercase tracking-[0.18em] text-amber-300">{t('lbl_booking_amount')}</span>
+                            <span className="text-xl md:text-2xl font-black text-white">{amount} {currency}</span>
+                          </div>
+
+                          <div className="mb-4 md:mb-5">
+                            <label className="mb-1.5 md:mb-2 block text-xs font-bold uppercase tracking-[0.18em] md:tracking-[0.22em] text-amber-300">{t('lbl_payment_method')}</label>
+                            <div className="grid grid-cols-2 gap-2 md:gap-3">
+                              {enabledPaymentMethods.map(m => (
+                                <button
+                                  key={m.id}
+                                  type="button"
+                                  onClick={() => setSelectedPaymentMethodId(m.id)}
+                                  disabled={!!pendingPayment}
+                                  className={`rounded-xl border px-3 py-2.5 md:py-3 text-sm font-semibold transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed ${
+                                    selectedPaymentMethodId === m.id
+                                      ? 'border-amber-400 bg-amber-500/15 text-amber-300 shadow-[0_0_20px_rgba(245,158,11,0.15)]'
+                                      : 'border-white/10 bg-white/5 text-zinc-300 hover:border-amber-400/40'
+                                  }`}
+                                >
+                                  {m.method_name}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          {selectedMethod && (
+                            <div className="rounded-xl md:rounded-2xl border border-white/10 bg-black/20 p-4 md:p-5 mb-4 md:mb-5 text-left space-y-2">
+                              {selectedMethod.account_holder_name && (
+                                <p className="text-sm text-zinc-300"><span className="text-zinc-500">{t('lbl_account_holder')}: </span>{selectedMethod.account_holder_name}</p>
+                              )}
+                              {selectedMethod.account_number && (
+                                <p className="text-sm text-zinc-300"><span className="text-zinc-500">{t('lbl_account_number')}: </span><span className="font-mono text-amber-300">{selectedMethod.account_number}</span></p>
+                              )}
+                              {selectedMethod.instructions && (
+                                <p className="text-xs text-zinc-400 leading-relaxed pt-1 border-t border-white/5">{selectedMethod.instructions}</p>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="mb-4 md:mb-5">
+                            <label className="mb-1.5 md:mb-2 block text-xs font-bold uppercase tracking-[0.18em] md:tracking-[0.22em] text-amber-300">{t('lbl_upload_receipt')}</label>
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp,application/pdf"
+                              onChange={(e) => handleReceiptFileChange(e.target.files?.[0] || null)}
+                              className="w-full text-sm text-zinc-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-amber-500 file:text-zinc-950 file:font-bold file:text-sm hover:file:bg-amber-600 file:cursor-pointer cursor-pointer rounded-xl border border-white/10 bg-white/5 backdrop-blur-xl p-2"
+                            />
+                            {receiptFile && (
+                              <p className="mt-2 text-xs text-zinc-400">{receiptFile.name} — {(receiptFile.size / (1024 * 1024)).toFixed(2)} MB</p>
+                            )}
+                            {receiptError && <p className="mt-2 text-xs text-red-400">{receiptError}</p>}
+                            <p className="mt-2 text-[11px] text-zinc-500">{t('lbl_receipt_requirements')}</p>
+                          </div>
+
+                          {paymentError && (
+                            <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{paymentError}</div>
+                          )}
+                        </>
+                      )}
+
+                      <div className="flex gap-3 pt-4 border-t border-zinc-900">
+                        <button onClick={() => setStep(4)} disabled={isSubmitting} className="flex-1 py-2.5 px-4 rounded-xl border border-zinc-800 text-white font-medium hover:bg-zinc-900 transition-colors text-sm disabled:opacity-50">{t('lbl_back')}</button>
+                        {paymentReady && (
+                          <button
+                            onClick={handlePaymentSubmit}
+                            disabled={isSubmitting || !selectedPaymentMethodId || !receiptFile}
+                            className="flex-1 py-2.5 px-4 bg-amber-500 hover:bg-amber-600 text-zinc-950 font-bold rounded-xl transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1"
+                          >
+                            {isSubmitting ? (
+                              <>
+                                <div className="w-4 h-4 border-2 border-zinc-950/30 border-t-zinc-950 rounded-full animate-spin" />
+                                {isUploadingReceipt ? t('lbl_uploading_receipt') : t('lbl_submitting_payment')}
+                              </>
+                            ) : (
+                              t('lbl_submit_payment')
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {step === 'submitted' && (
+                  <div className="text-center py-5 md:py-12">
+                    <div className="mx-auto max-w-xl rounded-2xl md:rounded-3xl border border-white/10 bg-white/5 backdrop-blur-2xl p-5 md:p-10 shadow-[0_25px_80px_rgba(0,0,0,0.45)]">
+                      <div className="mx-auto mb-5 md:mb-8 flex h-14 w-14 md:h-20 md:w-20 items-center justify-center rounded-full border-2 border-amber-400/40 bg-amber-500/10 shadow-[0_0_40px_rgba(245,158,11,0.25)]">
+                        <Clock size={28} className="text-amber-400 md:w-11 md:h-11" />
+                      </div>
+                      <h3 className="text-2xl md:text-4xl font-black text-white mb-2 md:mb-3">{t('lbl_payment_submitted_title')}</h3>
+                      <p className="max-w-md mx-auto text-zinc-300 text-sm md:text-lg leading-6 md:leading-8 px-1 md:px-4">
+                        {t('lbl_payment_submitted_message')}
+                      </p>
+                      <div className="bg-amber-500/15 border-2 border-amber-500/40 rounded-xl p-3.5 md:p-5 max-w-sm mx-auto text-left shadow-lg shadow-amber-500/10 mt-5 md:mt-8">
+                        <p className="text-amber-100/95 text-xs md:text-sm leading-relaxed font-medium">{t('lbl_payment_not_confirmed_notice')}</p>
+                        <p className="text-amber-200/80 text-[11px] md:text-xs mt-2 pt-2 border-t border-amber-500/20">{t('lbl_hold_expiry_notice')}</p>
+                      </div>
+                      <div className="space-y-2.5 md:space-y-3 pt-6">
+                        <button
+                          onClick={() => { setIsBookingModalOpen(false); setStep(1); setFormData({ serviceId: '', barberId: '', date: '', time: '', name: '', phone: '', email: '' }); }}
+                          className="w-full rounded-xl md:rounded-2xl bg-amber-500 py-3.5 md:py-4 text-sm md:text-base font-bold text-black transition-all duration-300 hover:scale-[1.02] hover:bg-amber-400"
+                        >
+                          {t('lbl_return_home')}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}

@@ -1,15 +1,19 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  AlertCircle,
   Calendar,
   Check,
   CheckCircle,
   ChevronDown,
   ChevronUp,
   Clock,
+  CreditCard,
   Download,
   Edit3,
   Eye,
   EyeOff,
+  ExternalLink,
+  FileText,
   Image as ImageIcon,
   Key,
   LogOut,
@@ -60,10 +64,28 @@ function AdminDashboardView({
   handleSaveTimeFormat,
   handleUnblockTimeSlot,
   handleUpdateBookingStatus,
+  handleApprovePayment,
+  handleRejectPayment,
+  handleViewReceipt,
+  closeReceiptViewer,
+  receiptViewer,
+  rejectionReasonDraft,
+  savePaymentMethod,
+  savePaymentSettings,
+  setPaymentConfirmDialog,
+  setRejectionReasonDraft,
   isOwnerVerified,
   passwordChange,
   passwordError,
   passwordSuccess,
+  paymentActionError,
+  paymentActionInFlight,
+  paymentConfirmDialog,
+  paymentMethods,
+  paymentMethodSaveStatus,
+  paymentSettings,
+  paymentSettingsSaveStatus,
+  paymentsList,
   previewTimeFormat,
   saveGeneralSettings,
   saveStatus,
@@ -98,6 +120,11 @@ function AdminDashboardView({
   uploadError,
   user
 }) {
+  // Local to this view only (purely a display filter, nothing else in the
+  // app needs to know about it) — everything else stays lifted to App.jsx
+  // as before.
+  const [paymentFilter, setPaymentFilter] = useState('review');
+
   return !isOwnerVerified ? (
           // Security guard: if somehow isAdminView=true but owner is not verified, boot them
           <>
@@ -194,6 +221,7 @@ function AdminDashboardView({
                   { key: 'team',          label: t('lbl_barber_profiles'),  count: content.team?.length },
                   { key: 'recent-looks',  label: t('lbl_recent_looks'),     count: content.recentLooks?.length || 0 },
                   { key: 'products',      label: t('lbl_manage_products'),  count: content.products?.length || 0 },
+                  { key: 'payments',      label: t('lbl_payment_verification'), count: paymentsList.filter(p => p.status === 'pending').length || null },
                   { key: 'settings',      label: t('lbl_settings_security'), count: null },
                 ].map(tab => (
                   <button key={tab.key} onClick={() => setAdminTab(tab.key)}
@@ -247,19 +275,32 @@ function AdminDashboardView({
                               <td className="p-4 text-zinc-300 font-medium">{td(booking.serviceName)}</td>
                               <td className="p-4 text-zinc-300">{booking.barberName}</td>
                               <td className="p-4">
-                                <select 
-                                  value={booking.status || 'confirmed'} 
-                                  onChange={(e) => handleUpdateBookingStatus(booking.id, e.target.value)}
-                                  className={`text-xs font-bold rounded-full px-3 py-1.5 outline-none cursor-pointer border focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 focus:ring-offset-zinc-900 ${
-                                    booking.status === 'cancelled' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
-                                    booking.status === 'completed' ? 'bg-green-500/10 text-green-400 border-green-500/20' :
-                                    'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                                  }`}
-                                >
-                                  <option value="confirmed">{t('lbl_status_confirmed')}</option>
-                                  <option value="completed">{t('lbl_status_completed')}</option>
-                                  <option value="cancelled">{t('lbl_status_cancelled')}</option>
-                                </select>
+                                {['pending_payment', 'payment_rejected', 'expired'].includes(booking.status) ? (
+                                  // Payment-gated bookings are never touched by this generic
+                                  // dropdown — approve_payment/reject_payment (Payment
+                                  // Verification tab) are the only way their status changes,
+                                  // so a plain status edit here can't be used to bypass them.
+                                  <span
+                                    title={t('lbl_use_payment_verification_tab')}
+                                    className="text-xs font-bold rounded-full px-3 py-1.5 border bg-zinc-800 text-zinc-400 border-zinc-700 cursor-default whitespace-nowrap"
+                                  >
+                                    {t(`lbl_status_booking_${booking.status}`)}
+                                  </span>
+                                ) : (
+                                  <select 
+                                    value={booking.status || 'confirmed'} 
+                                    onChange={(e) => handleUpdateBookingStatus(booking.id, e.target.value)}
+                                    className={`text-xs font-bold rounded-full px-3 py-1.5 outline-none cursor-pointer border focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 focus:ring-offset-zinc-900 ${
+                                      booking.status === 'cancelled' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
+                                      booking.status === 'completed' ? 'bg-green-500/10 text-green-400 border-green-500/20' :
+                                      'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                                    }`}
+                                  >
+                                    <option value="confirmed">{t('lbl_status_confirmed')}</option>
+                                    <option value="completed">{t('lbl_status_completed')}</option>
+                                    <option value="cancelled">{t('lbl_status_cancelled')}</option>
+                                  </select>
+                                )}
                               </td>
                               <td className="p-4">
                                 {booking.email && booking.status !== 'cancelled' && (
@@ -645,6 +686,142 @@ function AdminDashboardView({
                 </div>
               )}
 
+              {/* Tab Content: Payment Verification */}
+              {adminTab === 'payments' && (() => {
+                const filterFns = {
+                  review: (p, b) => p.status === 'pending' && b?.status === 'pending_payment',
+                  approved: (p) => p.status === 'approved',
+                  rejected: (p) => p.status === 'rejected',
+                  expired: (p, b) => b?.status === 'expired',
+                  cancelled: (p, b) => b?.status === 'cancelled',
+                  all: () => true,
+                };
+                const rows = paymentsList
+                  .map(p => ({ payment: p, booking: bookingsList.find(b => b.id === p.booking_id) }))
+                  .filter(({ payment, booking }) => filterFns[paymentFilter](payment, booking))
+                  .sort((a, b) => new Date(b.payment.submitted_at) - new Date(a.payment.submitted_at));
+
+                const filters = [
+                  { key: 'review', label: t('lbl_filter_needs_review') },
+                  { key: 'approved', label: t('lbl_status_approved') },
+                  { key: 'rejected', label: t('lbl_status_payment_rejected') },
+                  { key: 'expired', label: t('lbl_status_expired') },
+                  { key: 'cancelled', label: t('lbl_status_cancelled') },
+                  { key: 'all', label: t('lbl_filter_all') },
+                ];
+
+                return (
+                  <div className="bg-zinc-900 border border-zinc-850 rounded-xl overflow-hidden shadow-2xl">
+                    <div className="p-6 border-b border-zinc-850 bg-zinc-900/50">
+                      <h3 className="text-xl font-bold text-white flex items-center gap-2 mb-4"><CreditCard className="text-amber-500" /> {t('lbl_payment_verification')}</h3>
+                      <div className="flex flex-wrap gap-2">
+                        {filters.map(f => (
+                          <button
+                            key={f.key}
+                            onClick={() => setPaymentFilter(f.key)}
+                            className={`text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors ${
+                              paymentFilter === f.key
+                                ? 'bg-amber-500 border-amber-500 text-zinc-950'
+                                : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                            }`}
+                          >
+                            {f.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {paymentActionError && (
+                      <div className="mx-6 mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300 flex items-center gap-2">
+                        <AlertCircle size={16} /> {paymentActionError}
+                      </div>
+                    )}
+
+                    <div className="p-4 md:p-6 space-y-4">
+                      {rows.length === 0 ? (
+                        <div className="p-12 text-center rounded-xl border border-zinc-850 bg-zinc-900/50">
+                          <CreditCard size={40} className="text-zinc-700 mx-auto mb-3" />
+                          <p className="text-zinc-400 text-sm">{t('lbl_no_payments_found')}</p>
+                        </div>
+                      ) : (
+                        rows.map(({ payment, booking }) => {
+                          const methodName = paymentMethods.find(m => m.id === payment.payment_method)?.method_name || payment.payment_method;
+                          const isActing = paymentActionInFlight === payment.id;
+                          const canAct = payment.status === 'pending' && booking?.status === 'pending_payment';
+                          return (
+                            <div key={payment.id} className="rounded-xl border border-zinc-850 bg-zinc-950/50 p-4 md:p-5">
+                              <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-4">
+                                {/* Customer + booking info */}
+                                <div className="space-y-1 min-w-0">
+                                  <p className="text-white font-semibold truncate">{booking?.name || t('lbl_unknown')}</p>
+                                  <p className="text-xs text-zinc-400 truncate">{booking?.phone}</p>
+                                  <p className="text-xs text-zinc-500 truncate">{booking?.email}</p>
+                                  <p className="text-xs text-zinc-400 pt-1">{td(booking?.serviceName)} · {booking?.barberName}</p>
+                                  <p className="text-xs text-zinc-500">{booking?.date} · {booking?.time ? formatTime(booking.time, timeFormatSetting) : ''}</p>
+                                </div>
+
+                                {/* Payment info */}
+                                <div className="space-y-1 min-w-0">
+                                  <p className="text-white font-semibold">{payment.amount} {paymentSettings?.currency || 'ETB'} <span className="text-zinc-500 font-normal">· {methodName}</span></p>
+                                  <p className="text-xs text-zinc-500">{t('lbl_submitted')}: {new Date(payment.submitted_at).toLocaleString()}</p>
+                                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+                                      payment.status === 'approved' ? 'bg-green-500/10 text-green-400 border-green-500/20' :
+                                      payment.status === 'rejected' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
+                                      'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                                    }`}>{t(`lbl_payment_status_${payment.status}`)}</span>
+                                    {booking && (
+                                      <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+                                        booking.status === 'confirmed' ? 'bg-green-500/10 text-green-400 border-green-500/20' :
+                                        booking.status === 'cancelled' ? 'bg-zinc-700/40 text-zinc-400 border-zinc-600/30' :
+                                        booking.status === 'expired' ? 'bg-zinc-700/40 text-zinc-400 border-zinc-600/30' :
+                                        booking.status === 'payment_rejected' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
+                                        'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                                      }`}>{t(`lbl_status_booking_${booking.status}`)}</span>
+                                    )}
+                                  </div>
+                                  {payment.status === 'rejected' && payment.rejection_reason && (
+                                    <p className="text-xs text-red-400/80 pt-1">{t('lbl_rejection_reason')}: {payment.rejection_reason}</p>
+                                  )}
+                                </div>
+
+                                {/* Actions */}
+                                <div className="flex md:flex-col gap-2 md:items-stretch">
+                                  <button
+                                    onClick={() => handleViewReceipt(payment)}
+                                    className="flex-1 md:flex-initial flex items-center justify-center gap-1.5 text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3.5 py-2.5 rounded-lg border border-zinc-700 transition-colors whitespace-nowrap"
+                                  >
+                                    <Eye size={14} /> {t('lbl_view_receipt')}
+                                  </button>
+                                  {canAct && (
+                                    <>
+                                      <button
+                                        disabled={isActing}
+                                        onClick={() => setPaymentConfirmDialog({ paymentId: payment.id, action: 'approve' })}
+                                        className="flex-1 md:flex-initial flex items-center justify-center gap-1.5 text-xs font-semibold bg-green-500/10 hover:bg-green-500/20 text-green-400 px-3.5 py-2.5 rounded-lg border border-green-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                      >
+                                        <Check size={14} /> {t('lbl_approve')}
+                                      </button>
+                                      <button
+                                        disabled={isActing}
+                                        onClick={() => { setRejectionReasonDraft(''); setPaymentConfirmDialog({ paymentId: payment.id, action: 'reject' }); }}
+                                        className="flex-1 md:flex-initial flex items-center justify-center gap-1.5 text-xs font-semibold bg-red-500/10 hover:bg-red-500/20 text-red-400 px-3.5 py-2.5 rounded-lg border border-red-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                      >
+                                        <X size={14} /> {t('lbl_reject')}
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Tab Content: Settings */}
               {adminTab === 'settings' && (
                 <div className="max-w-3xl mx-auto space-y-6">
@@ -940,6 +1117,105 @@ function AdminDashboardView({
                   </div>
 
                   <div className="bg-zinc-900 border border-zinc-850 rounded-xl p-6">
+                    <h4 className="text-lg font-bold text-white mb-1 border-b border-zinc-800 pb-3 flex items-center gap-2">
+                      <CreditCard size={18} className="text-amber-500" /> {t('lbl_payment_settings')}
+                    </h4>
+                    <p className="text-zinc-400 text-xs mt-3 mb-4">{t('lbl_payment_settings_desc')}</p>
+
+                    <div className="grid grid-cols-2 gap-4 mb-6">
+                      <div>
+                        <label htmlFor="settings-payment-amount" className="block text-xs text-zinc-400 mb-1.5 font-medium uppercase tracking-wider">{t('lbl_booking_amount')}</label>
+                        <input
+                          id="settings-payment-amount"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          className="w-full p-3 bg-zinc-950 border border-zinc-850 rounded-xl text-white outline-none focus:border-amber-500 transition-colors"
+                          defaultValue={paymentSettings?.booking_amount ?? ''}
+                          onBlur={(e) => savePaymentSettings({ booking_amount: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="settings-payment-currency" className="block text-xs text-zinc-400 mb-1.5 font-medium uppercase tracking-wider">{t('lbl_currency')}</label>
+                        <input
+                          id="settings-payment-currency"
+                          type="text"
+                          maxLength="6"
+                          className="w-full p-3 bg-zinc-950 border border-zinc-850 rounded-xl text-white outline-none focus:border-amber-500 transition-colors"
+                          defaultValue={paymentSettings?.currency || ''}
+                          onBlur={(e) => savePaymentSettings({ currency: e.target.value.trim().toUpperCase() || 'ETB' })}
+                        />
+                      </div>
+                    </div>
+
+                    {(!paymentSettings || !(Number(paymentSettings.booking_amount) > 0) || !paymentMethods.some(m => m.is_enabled)) && (
+                      <div className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                        {t('lbl_payment_not_ready_warning')}
+                      </div>
+                    )}
+
+                    <h5 className="text-sm font-bold text-white mb-3 uppercase tracking-wider">{t('lbl_payment_methods')}</h5>
+                    <div className="space-y-3">
+                      {paymentMethods.map(m => (
+                        <div key={m.id} className="rounded-xl border border-zinc-850 bg-zinc-950/50 p-4">
+                          <div className="flex items-center justify-between mb-3">
+                            <span className="text-sm font-bold text-white">{m.method_name}</span>
+                            <button
+                              onClick={() => savePaymentMethod(m.id, { is_enabled: !m.is_enabled })}
+                              className={`text-[11px] font-bold px-3 py-1 rounded-full border transition-colors ${
+                                m.is_enabled
+                                  ? 'bg-green-500/10 text-green-400 border-green-500/20'
+                                  : 'bg-zinc-800 text-zinc-500 border-zinc-700'
+                              }`}
+                            >
+                              {m.is_enabled ? t('lbl_enabled') : t('lbl_disabled')}
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-[11px] text-zinc-500 mb-1 font-medium uppercase tracking-wider">{t('lbl_account_holder')}</label>
+                              <input
+                                type="text"
+                                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-lg text-white text-sm outline-none focus:border-amber-500 transition-colors"
+                                defaultValue={m.account_holder_name || ''}
+                                onBlur={(e) => savePaymentMethod(m.id, { account_holder_name: e.target.value })}
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] text-zinc-500 mb-1 font-medium uppercase tracking-wider">{t('lbl_account_number')}</label>
+                              <input
+                                type="text"
+                                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-lg text-white text-sm outline-none focus:border-amber-500 transition-colors font-mono"
+                                defaultValue={m.account_number || ''}
+                                onBlur={(e) => savePaymentMethod(m.id, { account_number: e.target.value })}
+                              />
+                            </div>
+                          </div>
+                          <div className="mt-3">
+                            <label className="block text-[11px] text-zinc-500 mb-1 font-medium uppercase tracking-wider">{t('lbl_instructions')}</label>
+                            <textarea
+                              rows="2"
+                              className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-lg text-white text-sm outline-none focus:border-amber-500 transition-colors resize-none"
+                              defaultValue={m.instructions || ''}
+                              onBlur={(e) => savePaymentMethod(m.id, { instructions: e.target.value })}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {(paymentSettingsSaveStatus || paymentMethodSaveStatus) && (
+                      <div className={`mt-4 text-center p-3 font-semibold text-sm rounded-xl border ${
+                        paymentSettingsSaveStatus === 'error' || paymentMethodSaveStatus === 'error'
+                          ? 'bg-red-500/10 text-red-400 border-red-500/20'
+                          : 'bg-amber-500/10 text-amber-500 border-amber-500/20 animate-pulse'
+                      }`}>
+                        {paymentSettingsSaveStatus === 'error' || paymentMethodSaveStatus === 'error' ? t('lbl_payment_settings_save_error') : t('lbl_payment_settings_saved')}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="bg-zinc-900 border border-zinc-850 rounded-xl p-6">
                     <h4 className="text-lg font-bold text-white mb-6 border-b border-zinc-800 pb-3 flex items-center gap-2">
                       <Key size={18} className="text-amber-500" /> {t('lbl_security_admin_passcode')}
                     </h4>
@@ -1090,7 +1366,99 @@ function AdminDashboardView({
                 </div>
               )}
             </div>
-  
+
+            {/* Approve/Reject confirmation dialog — shared by every row's buttons above */}
+            {paymentConfirmDialog && (() => {
+              const payment = paymentsList.find(p => p.id === paymentConfirmDialog.paymentId);
+              const booking = payment ? bookingsList.find(b => b.id === payment.booking_id) : null;
+              const isApprove = paymentConfirmDialog.action === 'approve';
+              const isActing = paymentActionInFlight === paymentConfirmDialog.paymentId;
+              if (!payment) return null;
+              return (
+                <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+                  <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 p-5 md:p-6 shadow-2xl">
+                    <h3 className="text-lg font-bold text-white mb-1">
+                      {isApprove ? t('lbl_confirm_approve_title') : t('lbl_confirm_reject_title')}
+                    </h3>
+                    <p className="text-sm text-zinc-400 mb-4">
+                      {isApprove ? t('lbl_confirm_approve_desc') : t('lbl_confirm_reject_desc')}
+                    </p>
+                    <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-3.5 mb-4 text-sm space-y-1">
+                      <p className="text-white font-semibold">{booking?.name}</p>
+                      <p className="text-zinc-400 text-xs">{booking?.date} · {booking?.time ? formatTime(booking.time, timeFormatSetting) : ''} · {td(booking?.serviceName)}</p>
+                      <p className="text-amber-400 font-bold text-sm pt-1">{payment.amount} {paymentSettings?.currency || 'ETB'}</p>
+                    </div>
+
+                    {!isApprove && (
+                      <div className="mb-4">
+                        <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-400">{t('lbl_rejection_reason')}</label>
+                        <textarea
+                          rows="3"
+                          value={rejectionReasonDraft}
+                          onChange={(e) => setRejectionReasonDraft(e.target.value)}
+                          placeholder={t('lbl_rejection_reason_placeholder')}
+                          className="w-full p-3 bg-zinc-900 border border-zinc-800 rounded-xl text-white text-sm outline-none focus:border-amber-500 transition-colors resize-none"
+                        />
+                      </div>
+                    )}
+
+                    {paymentActionError && (
+                      <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{paymentActionError}</div>
+                    )}
+
+                    <div className="flex gap-3">
+                      <button
+                        disabled={isActing}
+                        onClick={() => { setPaymentConfirmDialog(null); setRejectionReasonDraft(''); }}
+                        className="flex-1 py-2.5 rounded-xl border border-zinc-800 text-white text-sm font-medium hover:bg-zinc-900 transition-colors disabled:opacity-50"
+                      >
+                        {t('lbl_cancel')}
+                      </button>
+                      <button
+                        disabled={isActing || (!isApprove && !rejectionReasonDraft.trim())}
+                        onClick={() => isApprove ? handleApprovePayment(payment.id) : handleRejectPayment(payment.id, rejectionReasonDraft)}
+                        className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${
+                          isApprove ? 'bg-green-500 hover:bg-green-600 text-zinc-950' : 'bg-red-500 hover:bg-red-600 text-white'
+                        }`}
+                      >
+                        {isActing && <div className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />}
+                        {isApprove ? t('lbl_approve') : t('lbl_reject')}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Receipt viewer — signed URL only, never persisted, never a public URL */}
+            {receiptViewer && (
+              <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm" onClick={closeReceiptViewer}>
+                <div className="relative w-full max-w-2xl max-h-[90vh] rounded-2xl border border-zinc-800 bg-zinc-950 p-4 md:p-6 shadow-2xl overflow-auto" onClick={(e) => e.stopPropagation()}>
+                  <button onClick={closeReceiptViewer} aria-label={t('lbl_cancel_btn')} className="absolute top-3 right-3 rounded-full border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 hover:text-white hover:border-amber-400 transition-colors">
+                    <X size={18} />
+                  </button>
+                  <h3 className="text-white font-bold mb-4 flex items-center gap-2"><FileText size={18} className="text-amber-500" /> {t('lbl_view_receipt')}</h3>
+                  {receiptViewer.loading ? (
+                    <div className="py-16 text-center text-zinc-500 text-sm">{t('lbl_loading')}</div>
+                  ) : receiptViewer.error || !receiptViewer.url ? (
+                    <div className="py-16 text-center">
+                      <AlertCircle size={32} className="text-zinc-700 mx-auto mb-3" />
+                      <p className="text-zinc-400 text-sm">{receiptViewer.error || t('lbl_receipt_unavailable')}</p>
+                    </div>
+                  ) : receiptViewer.mimeType === 'application/pdf' ? (
+                    <div className="space-y-3">
+                      <iframe src={receiptViewer.url} title="Receipt" className="w-full h-[60vh] rounded-xl border border-zinc-800 bg-white" />
+                      <a href={receiptViewer.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs text-amber-400 hover:text-amber-300">
+                        <ExternalLink size={12} /> {t('lbl_open_in_new_tab')}
+                      </a>
+                    </div>
+                  ) : (
+                    <img src={receiptViewer.url} alt="Receipt" className="w-full max-h-[70vh] object-contain rounded-xl border border-zinc-800" />
+                  )}
+                </div>
+              </div>
+            )}
+
           </section>
         );
 }
