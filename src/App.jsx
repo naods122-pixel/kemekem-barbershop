@@ -288,9 +288,10 @@ const TRANSLATIONS = {
     lbl_submit_payment: 'Submit Payment',
     lbl_payment_submitted_title: 'Payment Submitted',
     lbl_payment_submitted_message: 'Your reservation is temporarily held while we verify your payment.',
-    lbl_payment_not_confirmed_notice: 'Your appointment is NOT confirmed until your payment is approved. You\'ll be notified once it is.',
+    lbl_payment_not_confirmed_notice: 'Your appointment is not confirmed yet. Please check My Bookings for the latest status.',
     lbl_hold_expiry_notice: 'Reservation hold expires in approximately 30 minutes if payment isn\'t verified.',
     lbl_status_payment_pending: 'Payment Pending',
+    lbl_status_payment_under_review: 'Payment Under Review',
     lbl_status_payment_rejected: 'Payment Rejected',
     lbl_status_expired: 'Reservation Expired',
     lbl_complete_payment: 'Complete Payment',
@@ -606,9 +607,10 @@ const TRANSLATIONS = {
     lbl_submit_payment: 'ክፍያ አስገባ',
     lbl_payment_submitted_title: 'ክፍያ ገብቷል',
     lbl_payment_submitted_message: 'ክፍያዎን እስክናረጋግጥ ድረስ ቀጠሮዎ ለጊዜው ተይዟል።',
-    lbl_payment_not_confirmed_notice: 'ክፍያዎ እስኪፈቀድ ድረስ ቀጠሮዎ አልተረጋገጠም። ሲፈቀድ ይነገርዎታል።',
+    lbl_payment_not_confirmed_notice: 'ቀጠሮዎ እስካሁን አልተረጋገጠም። የቅርብ ጊዜውን ሁኔታ ለማየት እባክዎ "የእኔ ቀጠሮዎች" ውስጥ ይመልከቱ።',
     lbl_hold_expiry_notice: 'ክፍያው ካልተረጋገጠ የማስያዣ ጊዜው በግምት በ30 ደቂቃ ውስጥ ያበቃል።',
     lbl_status_payment_pending: 'ክፍያ በመጠባበቅ ላይ',
+    lbl_status_payment_under_review: 'ክፍያ በግምገማ ላይ',
     lbl_status_payment_rejected: 'ክፍያ ውድቅ ተደርጓል',
     lbl_status_expired: 'ማስያዣ ጊዜው አልቋል',
     lbl_complete_payment: 'ክፍያ ያጠናቅቁ',
@@ -4726,32 +4728,32 @@ hover:shadow-[0_0_35px_rgba(245,158,11,0.45)]
                             <span className="text-xs px-3 py-1.5 bg-red-500/10 text-red-500 border border-red-500/20 rounded-full font-bold">{t('lbl_status_cancelled')}</span>
                           ) : b.status === 'completed' ? (
                             <span className="text-xs px-3 py-1.5 bg-green-500/10 text-green-500 border border-green-500/20 rounded-full font-bold flex items-center gap-1"><CheckCircle size={12}/> {t('lbl_status_groomed')}</span>
-                          ) : b.status === 'pending_payment' ? (
-                            <>
-                              <span className="text-xs px-3 py-1.5 bg-amber-500/10 text-amber-400 border border-amber-500/20 rounded-full font-bold flex items-center gap-1"><Clock size={12}/> {t('lbl_status_payment_pending')}</span>
-                              {(() => {
-                                const payment = latestPaymentForBooking(b.id);
-                                if (payment && !payment.receipt_path) {
-                                  return (
-                                    <button
-                                      onClick={() => handleResumePayment(b, payment)}
-                                      className="flex-1 md:flex-initial text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-zinc-950 px-3.5 py-2.5 rounded-lg transition-colors"
-                                    >
-                                      {t('lbl_complete_payment')}
-                                    </button>
-                                  );
-                                }
-                                return (
+                          ) : b.status === 'pending_payment' ? (() => {
+                            const payment = latestPaymentForBooking(b.id);
+                            const receiptAttached = !!(payment && payment.receipt_path);
+                            return (
+                              <>
+                                <span className="text-xs px-3 py-1.5 bg-amber-500/10 text-amber-400 border border-amber-500/20 rounded-full font-bold flex items-center gap-1">
+                                  <Clock size={12}/> {receiptAttached ? t('lbl_status_payment_under_review') : t('lbl_status_payment_pending')}
+                                </span>
+                                {receiptAttached ? (
                                   <button
                                     onClick={() => handleCancelBooking(b.id)}
                                     className="flex-1 md:flex-initial text-xs font-semibold bg-red-500/10 hover:bg-red-500/20 text-red-500 px-3.5 py-2.5 rounded-lg border border-red-500/20 transition-colors"
                                   >
                                     {t('lbl_cancel')}
                                   </button>
-                                );
-                              })()}
-                            </>
-                          ) : b.status === 'payment_rejected' ? (
+                                ) : (
+                                  <button
+                                    onClick={() => handleResumePayment(b, payment)}
+                                    className="flex-1 md:flex-initial text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-zinc-950 px-3.5 py-2.5 rounded-lg transition-colors"
+                                  >
+                                    {t('lbl_complete_payment')}
+                                  </button>
+                                )}
+                              </>
+                            );
+                          })() : b.status === 'payment_rejected' ? (
                             <>
                               <span className="text-xs px-3 py-1.5 bg-red-500/10 text-red-500 border border-red-500/20 rounded-full font-bold">{t('lbl_status_payment_rejected')}</span>
                               <button
@@ -4769,6 +4771,35 @@ hover:shadow-[0_0_35px_rgba(245,158,11,0.45)]
                                 className="flex-1 md:flex-initial text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-zinc-950 px-3.5 py-2.5 rounded-lg transition-colors"
                               >
                                 {t('lbl_book_again')}
+                              </button>
+                            </>
+                          ) : b.status === 'confirmed' ? (
+                            <>
+                              <span className="text-xs px-3 py-1.5 bg-green-500/10 text-green-500 border border-green-500/20 rounded-full font-bold flex items-center gap-1"><CheckCircle size={12}/> {t('lbl_status_confirmed')}</span>
+                              <button 
+                                onClick={() => {
+                                  setFormData({
+                                    serviceId: content.services.find(s => s.name === b.serviceName)?.id || '',
+                                    barberId: content.team.find(member => member.name === b.barberName)?.id || 'any',
+                                    date: b.date,
+                                    time: b.time,
+                                    name: b.name,
+                                    phone: b.phone,
+                                    email: b.email,
+                                    id: b.id
+                                  });
+                                  setStep(3);
+                                  setIsBookingModalOpen(true);
+                                }}
+                                className="flex-1 md:flex-initial text-xs font-semibold bg-zinc-850 hover:bg-zinc-800 text-white px-3.5 py-2.5 rounded-lg border border-zinc-800 transition-colors"
+                              >
+                                {t('lbl_reschedule')}
+                              </button>
+                              <button 
+                                onClick={() => handleCancelBooking(b.id)}
+                                className="flex-1 md:flex-initial text-xs font-semibold bg-red-500/10 hover:bg-red-500/20 text-red-500 px-3.5 py-2.5 rounded-lg border border-red-500/20 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(245,158,11,0.25)]"
+                              >
+                                {t('lbl_cancel')}
                               </button>
                             </>
                           ) : (

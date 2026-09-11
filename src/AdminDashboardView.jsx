@@ -689,7 +689,14 @@ function AdminDashboardView({
               {/* Tab Content: Payment Verification */}
               {adminTab === 'payments' && (() => {
                 const filterFns = {
-                  review: (p, b) => p.status === 'pending' && b?.status === 'pending_payment',
+                  // "Needs review" is defined purely by the payment still
+                  // being undecided — matching the tab badge's own count
+                  // exactly. A booking's hold can lapse (status becomes
+                  // 'expired') while its payment sits waiting on a real
+                  // decision; that shouldn't make it unreachable. The
+                  // booking-status badge on each row still shows "Expired"
+                  // plainly, so the admin isn't misled about the slot.
+                  review: (p) => p.status === 'pending',
                   approved: (p) => p.status === 'approved',
                   rejected: (p) => p.status === 'rejected',
                   expired: (p, b) => b?.status === 'expired',
@@ -747,7 +754,9 @@ function AdminDashboardView({
                         rows.map(({ payment, booking }) => {
                           const methodName = paymentMethods.find(m => m.id === payment.payment_method)?.method_name || payment.payment_method;
                           const isActing = paymentActionInFlight === payment.id;
-                          const canAct = payment.status === 'pending' && booking?.status === 'pending_payment';
+                          // Actionable purely on the payment's own status —
+                          // see the "Needs review" filter above for why.
+                          const canAct = payment.status === 'pending';
                           return (
                             <div key={payment.id} className="rounded-xl border border-zinc-850 bg-zinc-950/50 p-4 md:p-5">
                               <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-4">
