@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { shopToday } from './lib/bookingTime.js';
 import {
   AlertCircle,
   Calendar,
@@ -75,6 +76,8 @@ function AdminDashboardView({
   setPaymentConfirmDialog,
   setRejectionReasonDraft,
   isOwnerVerified,
+  unresolvedPaymentOps = {},
+  handleCheckPaymentOutcome,
   passwordChange,
   passwordError,
   passwordSuccess,
@@ -368,7 +371,7 @@ function AdminDashboardView({
                               value={blockSlotForm.date}
                               onChange={(e) => setBlockSlotForm({...blockSlotForm, date: e.target.value})}
                               className="w-full p-3 bg-zinc-900 border border-zinc-800 rounded-xl text-white outline-none focus:border-amber-500 transition-colors"
-                              min={new Date().toISOString().split('T')[0]}
+                              min={shopToday()}
                             />
                           </div>
 
@@ -756,7 +759,9 @@ function AdminDashboardView({
                           const isActing = paymentActionInFlight === payment.id;
                           // Actionable purely on the payment's own status —
                           // see the "Needs review" filter above for why.
-                          const canAct = payment.status === 'pending';
+                          // Rev1: a payment whose approve/reject outcome is unconfirmed stays locked until it is checked.
+                          const unresolved = unresolvedPaymentOps[payment.id];
+                          const canAct = payment.status === 'pending' && !unresolved;
                           return (
                             <div key={payment.id} className="rounded-xl border border-zinc-850 bg-zinc-950/50 p-4 md:p-5">
                               <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-4">
@@ -789,6 +794,9 @@ function AdminDashboardView({
                                       }`}>{t(`lbl_status_booking_${booking.status}`)}</span>
                                     )}
                                   </div>
+                                  {unresolved && (
+                                    <p role="note" className="text-xs text-amber-200/90 pt-1 leading-relaxed">{t('lbl_payment_unresolved_guidance')}</p>
+                                  )}
                                   {payment.status === 'rejected' && payment.rejection_reason && (
                                     <p className="text-xs text-red-400/80 pt-1">{t('lbl_rejection_reason')}: {payment.rejection_reason}</p>
                                   )}
@@ -802,6 +810,19 @@ function AdminDashboardView({
                                   >
                                     <Eye size={14} /> {t('lbl_view_receipt')}
                                   </button>
+                                  {unresolved && (
+                                    <>
+                                      <span className="text-[11px] font-bold px-2 py-1 rounded-lg border bg-amber-500/10 text-amber-300 border-amber-500/30 text-center">{t('lbl_payment_outcome_badge')}</span>
+                                      {/* Rev2: READ-ONLY reconciliation. There is deliberately no "try again" button here. */}
+                                      <button
+                                        disabled={isActing}
+                                        onClick={() => handleCheckPaymentOutcome(payment.id)}
+                                        className="flex-1 md:flex-initial flex items-center justify-center gap-1.5 text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 px-3.5 py-2.5 rounded-lg border border-amber-500/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                      >
+                                        {t('lbl_check_payment_status')}
+                                      </button>
+                                    </>
+                                  )}
                                   {canAct && (
                                     <>
                                       <button
