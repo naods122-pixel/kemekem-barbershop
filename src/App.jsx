@@ -6,13 +6,17 @@ import {
   MapPin, Phone, Clock, Instagram, Youtube, Calendar, Mail, CheckCircle,
   MessageSquare, Edit3, Plus, Eye, EyeOff, Shield, Globe, Image as ImageIcon
 } from 'lucide-react';
-import { createClient } from '@supabase/supabase-js';
-
-// ─── SUPABASE CLIENT (credentials loaded from .env) ──────────────────────
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// Shared Supabase client — the ONE instance for the whole app (see src/supabase.js).
+import { supabase } from './supabase';
+import { shopToday, isShopAppointmentPast } from './lib/bookingTime.js';
+import { findServerStaleHolds } from './lib/holdStatus.js';
+import { submitReceipt, RECEIPT } from './lib/receiptSubmission.js';
+import { PAYMENT_ACTION, PAYMENT_OUTCOME } from './lib/adminPaymentActions.js';
+import { runMarkedPaymentAction, checkMarkedPayment, currentAuthUserId } from './lib/markedPaymentAction.js';
+import { createPaymentMarkerStore } from './lib/paymentOpMarkers.js';
+import { resolveStoredSelection } from './lib/stableSelection.js';
+import { describeServerError } from './lib/serverMessages.js';
+import { getSharedAnonymousSessionManager } from './lib/anonymousSession.js';
 
 // Owner-only admin dashboard, code-split so ordinary site visitors never
 // download or parse it — only fetched when the shop owner actually opens
@@ -326,6 +330,30 @@ const TRANSLATIONS = {
     lbl_rejection_reason_placeholder: 'Explain why this payment is being rejected...',
     lbl_rejection_reason_required: 'Please provide a rejection reason.',
     lbl_payment_action_failed: 'Something went wrong. Please try again.',
+    lbl_receipt_existing_on_file: 'A receipt was already on file for this payment, so it was kept. The file you just selected was not used. The shop will review the receipt that is on file.',
+    lbl_receipt_replaced_notice: 'Another receipt was recorded for this payment at the same moment, so that one is the receipt under review. The file you just selected was not used.',
+    lbl_receipt_outcome_unknown: 'We could not confirm that your receipt was received. Your reservation is still held. Check your connection, then press the button again to confirm.',
+    lbl_receipt_response_invalid: 'The answer from the server could not be understood, so we cannot tell whether your receipt was received. Press the button again to check.',
+    lbl_receipt_precheck_failed: 'We could not check the state of your reservation, so nothing was uploaded. Check your connection and try again.',
+    lbl_receipt_unverified: 'The server reported that your receipt was received, but we could not read your booking back to confirm it, so it is NOT confirmed yet. Check your connection, then press the button again: the same file will not be uploaded twice.',
+    lbl_receipt_existing_unverified: 'The server reported that a receipt is already on file for this payment, but we could not read your booking back to confirm it, so this is NOT confirmed yet and we cannot say whose receipt it is. Nothing was submitted by this press. Check your connection, then press the button again: the file you chose will not be uploaded twice.',
+    lbl_payment_identity_changed: 'The signed-in administrator changed before this request could be sent, so NOTHING was sent. Sign in again and check the payment before doing anything else.',
+    lbl_receipt_session_changed: 'You were signed out or switched account while the receipt was being sent, so nothing further was sent. Please close this window, open your booking again and retry.',
+    lbl_stored_service_unavailable: 'The service on this booking is no longer available. Please choose a service to continue.',
+    lbl_stored_barber_unavailable: 'The barber on this booking is no longer available. Please choose a barber to continue.',
+    lbl_payment_outcome_unconfirmed: 'The result of this action could not be confirmed. It may or may not have been applied. The buttons for this payment are locked: do NOT repeat the action. Press "Check status" (read-only).',
+    lbl_payment_applied_unverified: 'The server reported success, but the payment could not be read back, so the result is NOT confirmed. The buttons for this payment are locked: press "Check status" (read-only).',
+    lbl_payment_outcome_badge: 'Outcome unconfirmed',
+    lbl_check_payment_status: 'Check status',
+    lbl_payment_unresolved_guidance: 'Do not repeat this action. An earlier request for this payment may still be on its way, and the system cannot yet protect against two requests for the same payment. "Check status" only reads. If the payment keeps showing as pending, ask the technical owner to verify it in the database before anything else is done.',
+    lbl_payment_still_pending: 'The payment still shows as pending. That does not prove the earlier request failed: it may still be processed. Do not repeat the action. Check again in a few minutes; if it stays pending, ask the technical owner to verify it in the database.',
+    lbl_payment_not_visible: 'The payment could not be found when it was read back. This does not mean the action failed. The buttons stay locked: reload the list, check again, and ask the technical owner if it does not appear.',
+    lbl_payment_marker_unsaved: 'This browser could not save the safety record that protects payment actions (storage is blocked or full), so the action was NOT sent. Allow site storage or use another browser, then try again.',
+    lbl_payment_marker_exists: 'An earlier action on this payment has not been confirmed yet, so no new action was sent. Press "Check status".',
+    lbl_payment_state_differs: 'This payment is no longer pending and shows a different decision than the one requested. The list has been refreshed.',
+    lbl_payment_state_inconsistent: 'The payment shows the requested decision, but the booking status is different (it may have changed since). Please review it.',
+    lbl_cancel_failed: 'We couldn\'t cancel this appointment. Please try again.',
+    lbl_booking_not_pending: 'This booking is no longer waiting for payment. Please check My Bookings, or make a new booking.',
     lbl_receipt_unavailable: 'Receipt unavailable',
     lbl_loading: 'Loading...',
     lbl_open_in_new_tab: 'Open in new tab',
@@ -645,6 +673,30 @@ const TRANSLATIONS = {
     lbl_rejection_reason_placeholder: 'ይህ ክፍያ ለምን ውድቅ እንደተደረገ ያብራሩ...',
     lbl_rejection_reason_required: 'እባክዎ የውድቅ ምክንያት ያስገቡ።',
     lbl_payment_action_failed: 'የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።',
+    lbl_receipt_existing_on_file: 'ለዚህ ክፍያ ደረሰኝ ቀደም ብሎ ገብቶ ነበር፤ ስለዚህ እሱ ተጠብቋል። አሁን የመረጡት ፋይል አልተጠቀመም። ሱቁ ያለውን ደረሰኝ ይመረምራል።',
+    lbl_receipt_replaced_notice: 'በዚሁ ቅጽበት ለዚህ ክፍያ ሌላ ደረሰኝ ተመዝግቧል፤ ስለዚህ ለምርመራ የቀረበው ያ ነው። አሁን የመረጡት ፋይል አልተጠቀመም።',
+    lbl_receipt_outcome_unknown: 'ደረሰኝዎ መድረሱን ማረጋገጥ አልቻልንም። ቦታዎ አሁንም ተይዟል። ግንኙነትዎን ይፈትሹና ለማረጋገጥ ቁልፉን እንደገና ይጫኑ።',
+    lbl_receipt_response_invalid: 'የአገልጋዩ ምላሽ ሊታወቅ አልቻለም፤ ስለዚህ ደረሰኝዎ መድረሱን መናገር አንችልም። ለማረጋገጥ ቁልፉን እንደገና ይጫኑ።',
+    lbl_receipt_precheck_failed: 'የቦታ ማስያዣዎን ሁኔታ ማረጋገጥ አልቻልንም፤ ስለዚህ ምንም አልተጫነም። ግንኙነትዎን ይፈትሹና እንደገና ይሞክሩ።',
+    lbl_receipt_unverified: 'አገልጋዩ ደረሰኝዎ እንደደረሰ ዘግቧል፤ ነገር ግን ለማረጋገጥ ቦታ ማስያዣዎን መልሶ ማንበብ አልቻልንም፤ ስለዚህ እስካሁን አልተረጋገጠም። ግንኙነትዎን ይፈትሹና ቁልፉን እንደገና ይጫኑ፤ ተመሳሳዩ ፋይል ሁለት ጊዜ አይጫንም።',
+    lbl_receipt_existing_unverified: 'አገልጋዩ ለዚህ ክፍያ ደረሰኝ ቀደም ብሎ እንደገባ ዘግቧል፤ ነገር ግን ለማረጋገጥ ቦታ ማስያዣዎን መልሶ ማንበብ አልቻልንም፤ ስለዚህ እስካሁን አልተረጋገጠም፤ የማን ደረሰኝ እንደሆነም መናገር አንችልም። በዚህ ጠቅታ ምንም አልገባም። ግንኙነትዎን ይፈትሹና ቁልፉን እንደገና ይጫኑ፤ የመረጡት ፋይል ሁለት ጊዜ አይጫንም።',
+    lbl_payment_identity_changed: 'ጥያቄው ከመላኩ በፊት የገባው አስተዳዳሪ ተቀይሯል፤ ስለዚህ ምንም አልተላከም። እንደገና ይግቡና ሌላ ማንኛውንም ነገር ከማድረግዎ በፊት ክፍያውን ያረጋግጡ።',
+    lbl_receipt_session_changed: 'ደረሰኙ በሚላክበት ጊዜ ወጥተዋል ወይም ወደ ሌላ መለያ ተቀይረዋል፤ ስለዚህ ተጨማሪ ምንም አልተላከም። እባክዎ ይህን መስኮት ዘግተው ቀጠሮዎን እንደገና ከፍተው ይሞክሩ።',
+    lbl_stored_service_unavailable: 'በዚህ ቀጠሮ ላይ ያለው አገልግሎት አሁን አይገኝም። ለመቀጠል አገልግሎት ይምረጡ።',
+    lbl_stored_barber_unavailable: 'በዚህ ቀጠሮ ላይ ያለው ባለሙያ አሁን አይገኝም። ለመቀጠል ባለሙያ ይምረጡ።',
+    lbl_payment_outcome_unconfirmed: 'የዚህ እርምጃ ውጤት ሊረጋገጥ አልቻለም። ተፈጽሞ ሊሆን ወይም ላይሆን ይችላል። የዚህ ክፍያ ቁልፎች ተቆልፈዋል፤ እርምጃውን አይድገሙ። «ሁኔታን ያረጋግጡ» (ማንበብ ብቻ) ይጫኑ።',
+    lbl_payment_applied_unverified: 'አገልጋዩ ስኬት ዘግቧል፤ ነገር ግን ክፍያው መልሶ ሊነበብ አልቻለም፤ ስለዚህ ውጤቱ አልተረጋገጠም። የዚህ ክፍያ ቁልፎች ተቆልፈዋል፤ «ሁኔታን ያረጋግጡ» (ማንበብ ብቻ) ይጫኑ።',
+    lbl_payment_outcome_badge: 'ውጤቱ አልተረጋገጠም',
+    lbl_check_payment_status: 'ሁኔታን ያረጋግጡ',
+    lbl_payment_unresolved_guidance: 'ይህን እርምጃ አይድገሙ። ለዚህ ክፍያ ቀደም ብሎ የተላከ ጥያቄ አሁንም በመንገድ ላይ ሊሆን ይችላል፤ ሲስተሙም ለአንድ ክፍያ የሚላኩ ሁለት ጥያቄዎችን እስካሁን መከላከል አይችልም። «ሁኔታን ያረጋግጡ» ማንበብ ብቻ ነው። ክፍያው በመጠባበቅ ላይ ከቀጠለ ሌላ ነገር ከመደረጉ በፊት የቴክኒክ ባለቤቱ በዳታቤዝ እንዲያረጋግጠው ይጠይቁ።',
+    lbl_payment_still_pending: 'ክፍያው አሁንም በመጠባበቅ ላይ ይታያል። ይህ ቀደም ያለው ጥያቄ አልተሳካም ማለት አይደለም፤ አሁንም ሊፈጸም ይችላል። እርምጃውን አይድገሙ። ከጥቂት ደቂቃዎች በኋላ እንደገና ያረጋግጡ፤ በመጠባበቅ ላይ ከቀጠለ የቴክኒክ ባለቤቱን በዳታቤዝ እንዲያረጋግጥ ይጠይቁ።',
+    lbl_payment_not_visible: 'መልሶ ሲነበብ ክፍያው አልተገኘም። ይህ እርምጃው አልተሳካም ማለት አይደለም። ቁልፎቹ እንደተቆለፉ ይቆያሉ፤ ዝርዝሩን እንደገና ይጫኑ፣ እንደገና ያረጋግጡ፤ ካልታየ የቴክኒክ ባለቤቱን ይጠይቁ።',
+    lbl_payment_marker_unsaved: 'ይህ አሳሽ የክፍያ እርምጃዎችን የሚጠብቀውን የደህንነት መዝገብ ማስቀመጥ አልቻለም (ማከማቻ ታግዷል ወይም ሞልቷል)፤ ስለዚህ እርምጃው አልተላከም። የድረ-ገጽ ማከማቻን ይፍቀዱ ወይም ሌላ አሳሽ ይጠቀሙ፤ ከዚያ እንደገና ይሞክሩ።',
+    lbl_payment_marker_exists: 'በዚህ ክፍያ ላይ የተደረገ ቀደም ያለ እርምጃ እስካሁን አልተረጋገጠም፤ ስለዚህ አዲስ እርምጃ አልተላከም። «ሁኔታን ያረጋግጡ» ይጫኑ።',
+    lbl_payment_state_differs: 'ይህ ክፍያ ከዚህ በኋላ በመጠባበቅ ላይ አይደለም፤ ከተጠየቀው የተለየ ውሳኔም ያሳያል። ዝርዝሩ ታድሷል።',
+    lbl_payment_state_inconsistent: 'ክፍያው የተጠየቀውን ውሳኔ ያሳያል፤ ነገር ግን የቀጠሮው ሁኔታ የተለየ ነው (ከዚያ በኋላ ተቀይሮ ሊሆን ይችላል)። እባክዎ ይመልከቱት።',
+    lbl_cancel_failed: 'ቀጠሮውን መሰረዝ አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
+    lbl_booking_not_pending: 'ይህ ቦታ ማስያዣ ከአሁን በኋላ ክፍያ እየጠበቀ አይደለም። እባክዎ የእኔ ቀጠሮዎችን ይመልከቱ ወይም አዲስ ቀጠሮ ይያዙ።',
     lbl_receipt_unavailable: 'ደረሰኝ አይገኝም',
     lbl_loading: 'በመጫን ላይ...',
     lbl_open_in_new_tab: 'በአዲስ ትር ይክፈቱ',
@@ -931,7 +983,20 @@ export default function App() {
 
   // ─── UNIFIED OWNER AUTH (single source of truth) ──────────────────────────
   // Legacy passcode system removed. Only email+password owner auth.
-  const [isOwnerVerified, setIsOwnerVerified] = useState(false);
+  // Rev1: the admin check's result is stored WITH the user id it was made for, and "is the owner" is derived by
+  // comparing it with the CURRENT user. A slow check that finishes after the session changed (logout, another
+  // account, a new anonymous user) can therefore never show administrator privileges for a different session.
+  const [adminVerifiedUserId, setAdminVerifiedUserId] = useState(null);
+  const isOwnerVerified = !!user && adminVerifiedUserId === user.id;
+  // Rev2: who is signed in RIGHT NOW (refs, so that a result that arrives after an await can tell whether it still
+  // belongs to the session it was started for) and which administrator, if any, is acting.
+  const currentUserIdRef = useRef(null);
+  currentUserIdRef.current = user ? user.id : null;
+  const adminActorId = isOwnerVerified && user ? user.id : null;
+  const adminActorIdRef = useRef(null);
+  adminActorIdRef.current = adminActorId;
+  const adminCheckSeqRef = useRef(0);        // newest admin check wins; a session change invalidates pending ones
+  const ownerLoginInFlightRef = useRef(false);
   const [ownerLoginModal, setOwnerLoginModal] = useState(false);
   const [ownerCredentials, setOwnerCredentials] = useState({ email: '', password: '' });
   const [loginError, setLoginError] = useState('');
@@ -965,6 +1030,10 @@ export default function App() {
   const [receiptError, setReceiptError] = useState('');
   const [isUploadingReceipt, setIsUploadingReceipt] = useState(false);
   const [paymentError, setPaymentError] = useState('');
+  // Shown on the 'submitted' step when a receipt that was ALREADY on file was kept instead of the newly chosen file.
+  const [receiptNotice, setReceiptNotice] = useState('');
+  // Shown at the top of the booking modal when a stored booking's service/barber no longer exists.
+  const [selectionNotice, setSelectionNotice] = useState('');
   // Once create_pending_booking succeeds, its ids live here so a failed
   // upload/attach can be retried without ever calling create_pending_booking
   // again (that RPC is also itself idempotent per customer+slot, but keeping
@@ -1024,7 +1093,19 @@ export default function App() {
   const statsRef = useRef(null);
   const [statsRevealed, setStatsRevealed] = useState(false);
 
-  const [bookingsList, setBookingsList] = useState([]);
+  // `rawBookings` is exactly what the database returned. `bookingsList` is what the UI shows: a booking that the
+  // DATABASE clock says is an over-age unpaid hold (still 'pending_payment', no longer in booking_availability) is
+  // shown as 'expired'. This is display only — Rev1 never writes 'expired' from the browser, because the visitor's
+  // own clock must not be able to cancel a live reservation (see lib/holdStatus.js).
+  const [rawBookings, setBookingsList] = useState([]);
+  const [serverStaleHoldIds, setServerStaleHoldIds] = useState([]);
+  const bookingsList = useMemo(() => {
+    if (!serverStaleHoldIds.length) return rawBookings;
+    const stale = new Set(serverStaleHoldIds);
+    return rawBookings.map(b => (b.status === 'pending_payment' && stale.has(b.id) ? { ...b, status: 'expired' } : b));
+  }, [rawBookings, serverStaleHoldIds]);
+  // A customer-facing message when cancelling an appointment fails (never swallowed silently).
+  const [bookingActionError, setBookingActionError] = useState('');
 
   // Customer remembered info
   const [savedEmail, setSavedEmail] = useState("");
@@ -1063,6 +1144,16 @@ export default function App() {
   const [passwordError, setPasswordError] = useState('');
   const [passwordSuccess, setPasswordSuccess] = useState('');
 
+  // ─── SERIALISED ANONYMOUS SESSION (Release 1) ─────────────────────────────
+  // Every path that can create or replace the session — the invisible anonymous bootstrap AND the owner's
+  // password sign-in — goes through this one manager, so they can never interleave (see lib/anonymousSession.js).
+  const anonymousSessionsRef = useRef(null);
+  if (!anonymousSessionsRef.current) {
+    // ONE manager per auth client, shared by every mounted generation of <App/> (see lib/anonymousSession.js);
+    // this component attaches its setters in the auth effect below and detaches them on unmount.
+    anonymousSessionsRef.current = getSharedAnonymousSessionManager(supabase.auth);
+  }
+
   // ─── SUPABASE AUTH: restore session + listen for changes ─────────────────
   // Customers never see a login/signup screen. Instead we keep them on a
   // real, invisible Supabase anonymous session (ensureAnonymousSession
@@ -1071,6 +1162,16 @@ export default function App() {
   // replaces whatever session, anonymous or none, was previously active.
   useEffect(() => {
     let mounted = true;
+
+    const unbindSessionHandlers = anonymousSessionsRef.current.bind({
+      onSession: (sessionUser, { created }) => {
+        if (!mounted || !sessionUser) return;
+        setUser(sessionUser);
+        if (!created) checkIsAdmin(sessionUser.id);
+        setDbStatus('connected');
+      },
+      onFailure: () => { if (mounted) { setUser(null); setDbStatus('offline'); } },
+    });
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!mounted) return;
@@ -1092,30 +1193,35 @@ export default function App() {
         setUser(session.user);
         checkIsAdmin(session.user.id);
       } else {
-        ensureAnonymousSession();
-        setIsOwnerVerified(false);
+        // Deferred: never start new auth work from inside the auth event callback itself.
+        setTimeout(() => { if (mounted) ensureAnonymousSession(); }, 0);
+        // The session is gone: nothing may stay "verified", and any admin check still in flight is now stale.
+        adminCheckSeqRef.current += 1;
+        setAdminVerifiedUserId(null);
+        setUser(null);
       }
     });
 
-    return () => { mounted = false; listener?.subscription?.unsubscribe(); };
+    return () => { mounted = false; unbindSessionHandlers(); listener?.subscription?.unsubscribe(); };
   }, []);
 
   /** Checks the admin_users table to confirm this authenticated user is an owner/admin */
   const checkIsAdmin = async (userId) => {
+    const seq = ++adminCheckSeqRef.current; // only the newest check may change anything
+    let isAdmin = false;
     try {
       const { data, error } = await supabase
         .from('admin_users')
         .select('user_id')
         .eq('user_id', userId)
         .maybeSingle();
-      if (!error && data) {
-        setIsOwnerVerified(true);
-      } else {
-        setIsOwnerVerified(false);
-      }
+      isAdmin = !error && !!data;
     } catch {
-      setIsOwnerVerified(false);
+      isAdmin = false;
     }
+    if (seq !== adminCheckSeqRef.current) return; // a newer check or a session change superseded this answer
+    if (isAdmin) setAdminVerifiedUserId(userId);
+    else setAdminVerifiedUserId(prev => (prev === userId ? null : prev));
   };
 
   /**
@@ -1124,17 +1230,7 @@ export default function App() {
    * login/signup UI is ever shown. Only called when getSession() found no
    * existing session to reuse.
    */
-  const ensureAnonymousSession = async () => {
-    try {
-      const { data, error } = await supabase.auth.signInAnonymously();
-      if (error) throw error;
-      setUser(data?.user || null);
-      setDbStatus('connected');
-    } catch {
-      setUser(null);
-      setDbStatus('offline');
-    }
-  };
+  const ensureAnonymousSession = () => anonymousSessionsRef.current.ensure();
 
   // ─── SUPABASE: load shop settings, services, team ─────────────────────────
   useEffect(() => {
@@ -1503,54 +1599,36 @@ export default function App() {
   // own bookings" policy (unchanged) — 'expired' was never in the trigger's
   // blocked set, since releasing your own hold doesn't grant anything.
   useEffect(() => {
-    if (!user || !bookingsList.length) return;
-    const HOLD_MS = 30 * 60 * 1000;
-    const stale = bookingsList.filter(
-      b => b.status === 'pending_payment' && (Date.now() - new Date(b.createdAt).getTime() > HOLD_MS)
-    );
-    if (!stale.length) return;
-    const staleIds = stale.map(b => b.id);
+    // READ-ONLY (Rev1). Which unpaid holds are over their 30 minutes is decided by the database clock
+    // (lib/holdStatus.js), never by this device's clock, and nothing is written: availability and the real
+    // expiry of the row are handled server-side (booking_availability, create_pending_booking, attach_receipt).
+    if (!user) return;
+    const pendingIds = rawBookings.filter(b => b.status === 'pending_payment').map(b => b.id);
+    if (!pendingIds.length) return;
+    let cancelled = false;
     (async () => {
-      try {
-        const { error } = await supabase
-          .from('bookings')
-          .update({ status: 'expired' })
-          .in('id', staleIds)
-          .eq('status', 'pending_payment');
-        if (error) throw error;
-
-        // Reflect it in local state immediately rather than waiting on the
-        // realtime round-trip — this is what actually makes My Bookings show
-        // "Reservation Expired" (and stop offering "Complete Payment") right
-        // away instead of only after a refresh or the next realtime event.
-        setBookingsList(prev =>
-          prev.map(b => (staleIds.includes(b.id) ? { ...b, status: 'expired' } : b))
-        );
-
-        // If the customer had this exact reservation open in the payment
-        // step when it expired out from under them, drop the stale
-        // reference so a retry can't be attempted against an
-        // already-expired booking.
+      const { staleIds, failed } = await findServerStaleHolds(supabase, pendingIds);
+      if (cancelled || failed) return; // an unreadable answer marks nothing stale
+      setServerStaleHoldIds(prev => {
+        const next = Array.from(new Set([...prev, ...staleIds])).sort();
+        return next.length === prev.length && next.every((id, i) => id === prev[i]) ? prev : next;
+      });
+      if (staleIds.length) {
+        // A reservation open in the payment step that the server says is over can no longer take a receipt.
         setPendingPayment(prev => (prev && staleIds.includes(prev.bookingId) ? null : prev));
-      } catch (err) {
-        console.error('Error sweeping expired reservation:', err);
       }
     })();
-  }, [user, bookingsList, nowTick]);
+    return () => { cancelled = true; };
+  }, [user, rawBookings, nowTick]);
 
-  // Combines a booking's stored date ("YYYY-MM-DD") + time ("HH:MM", 24h,
-  // same shape as booking_date/time_slot from Supabase) into a real Date in
-  // the browser's own local timezone, then checks it against "now". This is
-  // the single place that decides past-vs-active so that decision is made
-  // the same way everywhere it's needed.
-  const isBookingPast = useCallback((dateStr, timeStr) => {
-    if (!dateStr || !timeStr) return false;
-    const [year, month, day] = dateStr.split('-').map(Number);
-    const [hour, minute] = timeStr.split(':').map(Number);
-    if (!year || !month || !day || Number.isNaN(hour) || Number.isNaN(minute)) return false;
-    const appointmentDateTime = new Date(year, month - 1, day, hour, minute);
-    return appointmentDateTime.getTime() < nowTick;
-  }, [nowTick]);
+  // Has a booking's stored date ("YYYY-MM-DD") + time ("HH:MM", 24h — both the SHOP's wall-clock values, same
+  // shape as booking_date/time_slot from Supabase) already started? Decided on the shop's own clock
+  // (Africa/Addis_Ababa, lib/bookingTime.js), so every device gives the same answer. This is the single place
+  // that decides past-vs-active so that decision is made the same way everywhere it's needed.
+  const isBookingPast = useCallback(
+    (dateStr, timeStr) => isShopAppointmentPast(dateStr, timeStr, nowTick),
+    [nowTick]
+  );
 
   // "Mine" is primarily an ownership match on customer_id — the same key
   // every RLS policy in this app already scopes on, set reliably by
@@ -2184,42 +2262,57 @@ useEffect(() => {
 
   /** Handle owner login via real Supabase Auth */
   const handleOwnerLogin = async () => {
+    if (ownerLoginInFlightRef.current) return; // a second click / Enter while a sign-in is running is ignored
     setLoginError('');
     if (!ownerCredentials.email.trim() || !ownerCredentials.password) {
       setLoginError('Please enter your email and password.');
       return;
     }
+    ownerLoginInFlightRef.current = true;
     setLoginLoading(true);
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: ownerCredentials.email.trim(),
-        password: ownerCredentials.password,
+      // The password sign-in, the admin_users check and (for a non-admin account) the sign-out are ONE step that
+      // the anonymous-session bootstrap cannot interleave with, so it can never replace an owner session mid-login.
+      const outcome = await anonymousSessionsRef.current.exclusive(async () => {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: ownerCredentials.email.trim(),
+          password: ownerCredentials.password,
+        });
+        if (error) return { error };
+
+        // Confirm this user is actually in admin_users (not just any Supabase user)
+        const { data: adminRow, error: adminErr } = await supabase
+          .from('admin_users')
+          .select('user_id')
+          .eq('user_id', data.user.id)
+          .maybeSingle();
+
+        if (adminErr || !adminRow) {
+          await supabase.auth.signOut();
+          return { notAdmin: true };
+        }
+        return { ok: true, userId: data.user.id, authUser: data.user };
       });
 
-      if (error) {
+      if (outcome.error) {
         setLoginError(
-          error.message.includes('Invalid login credentials')
+          outcome.error.message.includes('Invalid login credentials')
             ? 'Incorrect email or password.'
-            : error.message
+            : outcome.error.message
         );
         setOwnerCredentials(prev => ({ ...prev, password: '' }));
         return;
       }
 
-      // Confirm this user is actually in admin_users (not just any Supabase user)
-      const { data: adminRow, error: adminErr } = await supabase
-        .from('admin_users')
-        .select('user_id')
-        .eq('user_id', data.user.id)
-        .maybeSingle();
-
-      if (adminErr || !adminRow) {
+      if (outcome.notAdmin) {
         setLoginError('This account does not have admin access.');
-        await supabase.auth.signOut();
         return;
       }
 
-      setIsOwnerVerified(true);
+      // Verified FOR THIS user id; the derived isOwnerVerified is true only while this is the current session.
+      adminCheckSeqRef.current += 1; // earlier checks (made for the anonymous user) are stale now
+      setUser(outcome.authUser);
+      setAdminVerifiedUserId(outcome.userId);
       setOwnerLoginModal(false);
       setOwnerCredentials({ email: '', password: '' });
       setLoginError('');
@@ -2228,14 +2321,18 @@ useEffect(() => {
     } catch (err) {
       setLoginError('Login failed. Please check your connection and try again.');
     } finally {
+      ownerLoginInFlightRef.current = false;
       setLoginLoading(false);
     }
   };
 
   /** Full logout — clears Supabase session and all admin UI state */
   const handleOwnerLogout = async () => {
-    try { await supabase.auth.signOut(); } catch {}
-    setIsOwnerVerified(false);
+    // Local privileges go first and any admin check still in flight is invalidated, so nothing re-elevates the
+    // UI while the sign-out is queued behind a running sign-in (the shared session manager serialises them).
+    adminCheckSeqRef.current += 1;
+    setAdminVerifiedUserId(null);
+    try { await anonymousSessionsRef.current.exclusive(() => supabase.auth.signOut()); } catch {}
     setIsAdminView(false);
     setOwnerLoginModal(false);
     setOwnerCredentials({ email: '', password: '' });
@@ -2817,7 +2914,8 @@ useEffect(() => {
       setStep('payment');
     } catch (error) {
       console.error("Booking error:", error.message);
-      setFormErrors({ time: 'Something went wrong. Please try again.' });
+      // A refusal the database wrote for people (SQLSTATE P0001) is shown as written; anything else stays generic.
+      setFormErrors({ time: describeServerError(error, 'Something went wrong. Please try again.') });
     } finally {
       setIsSubmitting(false);
     }
@@ -2848,37 +2946,85 @@ useEffect(() => {
   // calls attach_receipt. Split out so both the initial submit and a later
   // retry (upload failed, or attach failed, or resuming after a refresh)
   // call the exact same path — never a bespoke retry implementation.
+  const receiptRetryRef = useRef(null); // { path, fingerprint(SHA-256), userId, bookingId, paymentId, uploaded } of an UNCERTAIN / UNVERIFIED attempt — see lib/receiptSubmission.js
+  const receiptSubmitInFlightRef = useRef(false);
   const uploadReceiptAndAttach = async (bookingId, paymentId) => {
-    const ext = (receiptFile.name.split('.').pop() || 'bin').toLowerCase();
-    const path = `${user.id}/${bookingId}/${paymentId}-receipt.${ext}`;
-
-    const { error: uploadErr } = await supabase.storage
-      .from('payment-receipts')
-      .upload(path, receiptFile, { upsert: true, contentType: receiptFile.type });
-    if (uploadErr) {
-      throw new Error(t('lbl_receipt_upload_failed'));
-    }
-
-    const { data: attachData, error: attachErr } = await supabase.rpc('attach_receipt', {
-      p_payment_id: paymentId,
-      p_receipt_path: path,
-      p_receipt_mime_type: receiptFile.type,
-      p_receipt_size_bytes: receiptFile.size,
+    // Rev1/Rev2: the customer's session is revalidated before the upload and before the attach RPC; the authoritative
+    // payment/booking records are read BEFORE anything is uploaded; the upload goes to a new unique path with
+    // upsert:false; an object uploaded by an earlier uncertain attempt is reused ONLY for the same customer, booking,
+    // payment AND byte-identical file (SHA-256 of the content); the RPC answer is classified (only recognised
+    // authoritative refusals are failures) and then confirmed against the payment record. One attempt only — never
+    // retried automatically. See lib/receiptSubmission.js for the full contract.
+    const startedAs = user ? user.id : null;
+    const outcome = await submitReceipt({
+      supabase,
+      userId: startedAs,
+      bookingId,
+      paymentId,
+      file: receiptFile,
+      retry: receiptRetryRef.current,
     });
-    if (attachErr) {
-      throw new Error(t('lbl_receipt_attach_failed'));
+    // Whatever came back belongs to the session it was started for. If the signed-in user changed meanwhile, nothing
+    // of it is shown or stored for the new session.
+    if (currentUserIdRef.current !== startedAs) {
+      receiptRetryRef.current = null;
+      setPendingPayment(null);
+      throw new Error(t('lbl_receipt_session_changed'));
+    }
+    receiptRetryRef.current = outcome.retry || null;
+
+    // Show what the server's records now say (never what we merely hoped happened).
+    if (outcome.booking && outcome.booking.id != null) {
+      setBookingsList(prev => prev.map(b => (b.id === outcome.booking.id ? mapBookingFromDb(outcome.booking) : b)));
+    }
+    if (outcome.payment && outcome.payment.id != null) {
+      setPaymentsList(prev => prev.map(p => (p.id === outcome.payment.id ? { ...p, ...outcome.payment } : p)));
     }
 
-    const result = Array.isArray(attachData) ? attachData[0] : attachData;
-    if (result?.result_status === 'expired') {
-      setPendingPayment(null);
-      setPaymentError(t('lbl_hold_expired'));
-      setStep(3);
-      return false;
+    switch (outcome.kind) {
+      case RECEIPT.ATTACHED:
+        setReceiptNotice('');
+        return true;
+      case RECEIPT.EXISTING_UNVERIFIED:
+        // The server said a receipt was already on file but the record could not be read back: not a submission, not a
+        // confirmed existing receipt. The customer stays on this step and the retry information is kept (set above).
+        throw new Error(t('lbl_receipt_existing_unverified'));
+      case RECEIPT.EXISTING:
+        // Only a receipt VERIFIED from the record may be treated as "already on file".
+        if (outcome.verified !== true) throw new Error(t('lbl_receipt_existing_unverified'));
+        // Another receipt is the one on file. It was kept; the file just chosen was NOT used. Say so.
+        setReceiptNotice(outcome.replaced ? t('lbl_receipt_replaced_notice') : t('lbl_receipt_existing_on_file'));
+        return true;
+      case RECEIPT.EXPIRED:
+        setPendingPayment(null);
+        setPaymentError(t('lbl_hold_expired'));
+        setStep(3);
+        return false;
+      case RECEIPT.NOT_PENDING:
+        // Cancelled, expired or already handled: retrying the same receipt cannot succeed.
+        setPendingPayment(null);
+        setPaymentError(t('lbl_booking_not_pending'));
+        setStep(3);
+        return false;
+      case RECEIPT.SESSION_CHANGED:
+        receiptRetryRef.current = null;
+        setPendingPayment(null);
+        throw new Error(t('lbl_receipt_session_changed'));
+      case RECEIPT.CANNOT_VERIFY:
+        throw new Error(t('lbl_receipt_precheck_failed'));
+      case RECEIPT.FAILED:
+        throw new Error(outcome.stage === 'upload'
+          ? t('lbl_receipt_upload_failed')
+          : describeServerError(outcome.error, t('lbl_receipt_attach_failed')));
+      case RECEIPT.MALFORMED:
+        throw new Error(t('lbl_receipt_response_invalid'));
+      case RECEIPT.UNVERIFIED:
+        // The server said 'ok' but the record could not be read back: NOT shown as a successful submission. The
+        // customer stays on this step; pressing the button again only re-reads the record (the object is not re-uploaded).
+        throw new Error(t('lbl_receipt_unverified'));
+      default: // RECEIPT.UNCERTAIN — keeps pendingPayment and the retry info; the customer decides whether to press again
+        throw new Error(t('lbl_receipt_outcome_unknown'));
     }
-    // 'ok' and 'already_submitted' both mean the receipt is attached —
-    // already_submitted just means a previous attempt actually landed.
-    return true;
   };
 
   // The actual reservation-creation authority. Client-side conflict/duplicate
@@ -2886,7 +3032,9 @@ useEffect(() => {
   // resuming) purely for UX — this RPC call, backed by the unique index, is
   // what really decides whether the slot is taken.
   const handlePaymentSubmit = async () => {
+    if (receiptSubmitInFlightRef.current) return; // a double click can never start a second submission
     setPaymentError('');
+    setReceiptNotice('');
     if (!selectedPaymentMethodId) {
       setPaymentError(t('lbl_select_payment_method'));
       return;
@@ -2895,6 +3043,7 @@ useEffect(() => {
       setPaymentError(t('lbl_receipt_required'));
       return;
     }
+    receiptSubmitInFlightRef.current = true;
     setIsSubmitting(true);
     setIsUploadingReceipt(true);
     try {
@@ -2960,6 +3109,7 @@ useEffect(() => {
       const attached = await uploadReceiptAndAttach(booking.bookingId, booking.paymentId);
       if (!attached) return; // hold expired — already handled inside the helper
 
+      receiptRetryRef.current = null;
       setPendingPayment(null);
       setReceiptFile(null);
       setSelectedPaymentMethodId('');
@@ -2977,6 +3127,7 @@ useEffect(() => {
       // second reservation.
       setPaymentError(err.message || t('lbl_payment_generic_error'));
     } finally {
+      receiptSubmitInFlightRef.current = false;
       setIsSubmitting(false);
       setIsUploadingReceipt(false);
     }
@@ -2985,10 +3136,24 @@ useEffect(() => {
   // Reopens the modal directly at the payment step for an existing
   // pending_payment booking whose receipt was never uploaded — never calls
   // create_pending_booking again, just resumes the same booking/payment ids.
+  // Rev1: the service/barber of a stored booking are found by the ids stored on it (never by their editable names).
+  // A service or barber that was deleted is NOT replaced by a look-alike: the field stays empty and the customer
+  // is told. Resuming a payment needs neither (the payment step only needs the booking and payment ids).
+  const openStoredBooking = (booking, { forPayment = false } = {}) => {
+    const sel = resolveStoredSelection(booking, content.services, content.team);
+    const notices = [];
+    if (!forPayment && sel.serviceMissing) notices.push(t('lbl_stored_service_unavailable'));
+    else if (!forPayment && sel.barberMissing) notices.push(t('lbl_stored_barber_unavailable'));
+    setSelectionNotice(notices.join(' '));
+    return sel;
+  };
+
   const handleResumePayment = (booking, payment) => {
+    const sel = openStoredBooking(booking, { forPayment: true });
+    receiptRetryRef.current = null;
     setFormData({
-      serviceId: content.services.find(s => s.name === booking.serviceName)?.id || '',
-      barberId: content.team.find(m => m.name === booking.barberName)?.id || 'any',
+      serviceId: sel.serviceId,
+      barberId: sel.barberId,
       date: booking.date,
       time: booking.time,
       name: booking.name,
@@ -3009,9 +3174,11 @@ useEffect(() => {
   // at the date/time step so the customer can confirm the slot is still
   // what they want before it's re-contested.
   const handleStartNewPaymentAttempt = (booking) => {
+    const sel = openStoredBooking(booking);
+    receiptRetryRef.current = null;
     setFormData({
-      serviceId: content.services.find(s => s.name === booking.serviceName)?.id || '',
-      barberId: content.team.find(m => m.name === booking.barberName)?.id || 'any',
+      serviceId: sel.serviceId,
+      barberId: sel.barberId,
       date: booking.date,
       time: booking.time,
       name: booking.name,
@@ -3022,7 +3189,24 @@ useEffect(() => {
     setSelectedPaymentMethodId('');
     setPaymentError('');
     setReceiptFile(null);
-    setStep(3);
+    setStep(sel.startStep);
+    setIsBookingModalOpen(true);
+  };
+
+  // Reschedule: same stable-id lookup; the wizard opens at the first step that still needs the customer.
+  const handleOpenReschedule = (b) => {
+    const sel = openStoredBooking(b);
+    setFormData({
+      serviceId: sel.serviceId,
+      barberId: sel.barberId,
+      date: b.date,
+      time: b.time,
+      name: b.name,
+      phone: b.phone,
+      email: b.email,
+      id: b.id
+    });
+    setStep(sel.startStep);
     setIsBookingModalOpen(true);
   };
 
@@ -3033,6 +3217,8 @@ useEffect(() => {
   // same unfinished reservation back up properly.
   const handleCloseBookingModal = () => {
     if (isSubmitting) return;
+    receiptRetryRef.current = null;
+    setSelectionNotice('');
     setIsBookingModalOpen(false);
     setPendingPayment(null);
     setReceiptFile(null);
@@ -3042,21 +3228,24 @@ useEffect(() => {
   };
 
   const handleCancelBooking = async (bookingId) => {
+    setBookingActionError('');
     try {
       const { data, error } = await supabase
-  .from('bookings')
-  .update({ status: 'cancelled' })
-  .eq('id', bookingId)
-  .select();
-if (error) throw error;
-if (!data || data.length === 0) {
-  throw new Error('Cancellation was not saved by the server.');
-}
+        .from('bookings')
+        .update({ status: 'cancelled' })
+        .eq('id', bookingId)
+        .select();
+      if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error('Cancellation was not saved by the server.');
+      }
 
       const updater = b => b.id === bookingId ? { ...b, status: 'cancelled' } : b;
       setBookingsList(prev => prev.map(updater));
     } catch (err) {
-     
+      // The booking keeps its old status (nothing is changed locally on failure) and the customer is told.
+      console.error('Error cancelling booking:', err);
+      setBookingActionError(describeServerError(err, t('lbl_cancel_failed')));
     }
   };
 
@@ -3084,57 +3273,150 @@ if (!data || data.length === 0) {
   // Phase 3 would reject a direct client update to 'confirmed'/
   // 'payment_rejected' from a non-admin anyway, but these RPCs are also
   // what atomically updates both `payments` and `bookings` together).
-  const handleApprovePayment = async (paymentId) => {
-    if (paymentActionInFlight) return; // hard-blocks a second click firing a second RPC call
+  // Rev2: an approve/reject is wrapped in a PERSISTENT unresolved-operation marker (lib/paymentOpMarkers.js,
+  // lib/markedPaymentAction.js). Order: pre-read -> marker written to localStorage (scoped by administrator id +
+  // payment id) -> the RPC is sent ONCE -> the records are read back. The marker is removed only when the records
+  // (or an authoritative refusal) settle the outcome. While it exists the payment cannot be approved or rejected —
+  // across page refresh, sign-out and a later sign-in by the same administrator — and there is deliberately NO
+  // "allow a new attempt" action: production approve_payment / reject_payment take no row lock, so a second request
+  // for a payment whose first request may still be on its way is the one thing that must not happen. The only
+  // available action is "Check status", which READS. If the marker cannot be stored, the RPC is not sent.
+  const paymentActionInFlightRef = useRef(null);
+  const paymentMarkerStore = useMemo(() => createPaymentMarkerStore(), []);
+  const [unresolvedPaymentOps, setUnresolvedPaymentOps] = useState({});
+  // The markers shown are those of the administrator who is signed in now (none for anybody else / nobody).
+  const reloadPaymentMarkers = () => {
+    const id = adminActorIdRef.current;
+    if (!id) { setUnresolvedPaymentOps({}); return; }
+    const r = paymentMarkerStore.listFor(id);
+    setUnresolvedPaymentOps(r.ok ? r.markers : {});
+  };
+  useEffect(() => {
+    reloadPaymentMarkers();
+    const onStorage = (e) => { if (!e.key || String(e.key).startsWith('kemekem.payop.v2|')) reloadPaymentMarkers(); };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reloadPaymentMarkers only reads refs and stable setters; it re-runs when the administrator changes
+  }, [adminActorId]);
+
+  // Reflect what the RECORDS say (never what we merely requested).
+  const applyPaymentRecords = (outcome) => {
+    if (outcome?.payment && outcome.payment.id != null) {
+      setPaymentsList(prev => prev.map(p => (p.id === outcome.payment.id ? { ...p, ...outcome.payment } : p)));
+    }
+    if (outcome?.booking && outcome.booking.id != null) {
+      setBookingsList(prev => prev.map(b => (b.id === outcome.booking.id ? mapBookingFromDb(outcome.booking) : b)));
+    }
+  };
+
+  // Rev3: the identity the financial code compares against is BOTH the client's current session AND this screen's verified
+  // administrator; the claim / send / answer section runs through the same queue that serialises every sign-in and sign-out.
+  const currentAdminIdentity = async () => {
+    const sessionId = await currentAuthUserId(supabase);
+    return adminActorIdRef.current !== null && sessionId !== null && String(adminActorIdRef.current) === sessionId ? sessionId : null;
+  };
+  const runInAuthQueue = (fn) => anonymousSessionsRef.current.exclusive(fn);
+
+  const runPaymentDecision = async (action, paymentId, reason) => {
+    const adminId = adminActorIdRef.current;
+    if (!adminId) return;                                   // not a verified administrator session
+    if (paymentActionInFlightRef.current != null) return;   // synchronous guard: state updates are too late for a double click
+    paymentActionInFlightRef.current = paymentId;
     setPaymentActionInFlight(paymentId);
     setPaymentActionError('');
+    // Everything below that touches the screen first asks whether this is STILL the administrator who started it.
+    const sameSession = () => adminActorIdRef.current === adminId;
     try {
-      const { error } = await supabase.rpc('approve_payment', { p_payment_id: paymentId });
-      if (error) throw error;
-
-      // Optimistic local update so the admin list reflects it immediately —
-      // the existing bookings/payments realtime subscriptions will also
-      // reconcile shortly after, this just removes any perceptible delay.
-      const payment = paymentsList.find(p => p.id === paymentId);
-      setPaymentsList(prev => prev.map(p => (p.id === paymentId ? { ...p, status: 'approved', reviewed_at: new Date().toISOString() } : p)));
-      if (payment) {
-        setBookingsList(prev => prev.map(b => (b.id === payment.booking_id ? { ...b, status: 'confirmed' } : b)));
+      const outcome = await runMarkedPaymentAction({ supabase, store: paymentMarkerStore, adminId, action, paymentId, reason, getCurrentAdminId: currentAdminIdentity, runExclusive: runInAuthQueue });
+      if (!sameSession()) return; // the marker (stored under THIS administrator) is already settled / kept; the screen belongs to another session now
+      reloadPaymentMarkers();
+      applyPaymentRecords(outcome);
+      switch (outcome.outcome) {
+        case PAYMENT_OUTCOME.APPLIED:
+          setPaymentConfirmDialog(null);
+          if (action === PAYMENT_ACTION.REJECT) setRejectionReasonDraft('');
+          if (outcome.verified && outcome.bookingMatches === false) setPaymentActionError(t('lbl_payment_state_inconsistent'));
+          break;
+        case PAYMENT_OUTCOME.ALREADY_DECIDED:
+        case PAYMENT_OUTCOME.CONFLICT:
+        case PAYMENT_OUTCOME.DECIDED:
+          setPaymentConfirmDialog(null);
+          setPaymentActionError(t('lbl_payment_state_differs'));
+          break;
+        case PAYMENT_OUTCOME.FAILED:
+          // The server refused authoritatively (or the payment does not exist): nothing was changed by this request.
+          console.error('Payment action refused:', outcome.error || outcome.reason);
+          setPaymentActionError(describeServerError(outcome.error, t('lbl_payment_action_failed')));
+          break;
+        case PAYMENT_OUTCOME.NOT_SENT:
+          // Nothing was sent. Either an unconfirmed earlier action blocks this payment, or the safety record could not be stored.
+          setPaymentConfirmDialog(null);
+          setPaymentActionError(outcome.reason === 'identity_changed' ? t('lbl_payment_identity_changed') : outcome.reason === 'marker_exists' ? t('lbl_payment_marker_exists') : t('lbl_payment_marker_unsaved'));
+          break;
+        case PAYMENT_OUTCOME.UNVERIFIED:
+          setPaymentConfirmDialog(null);
+          setPaymentActionError(t('lbl_payment_applied_unverified'));
+          break;
+        default: // UNCERTAIN: the marker stays; the payment is locked
+          setPaymentConfirmDialog(null);
+          setPaymentActionError(t('lbl_payment_outcome_unconfirmed'));
       }
-      setPaymentConfirmDialog(null);
     } catch (err) {
-      console.error('Error approving payment:', err);
-      setPaymentActionError(t('lbl_payment_action_failed'));
+      // runMarkedPaymentAction does not throw for server / network problems. Anything here is a programming error.
+      // If the marker was written it is STILL in storage (it is only removed on a settled outcome), so the payment
+      // stays locked; if it was not, nothing was sent.
+      console.error('Payment action error:', err);
+      if (sameSession()) {
+        reloadPaymentMarkers();
+        setPaymentConfirmDialog(null);
+        setPaymentActionError(t('lbl_payment_outcome_unconfirmed'));
+      }
     } finally {
+      paymentActionInFlightRef.current = null;
       setPaymentActionInFlight(null);
     }
   };
 
-  const handleRejectPayment = async (paymentId, reason) => {
-    if (paymentActionInFlight) return;
+  const handleApprovePayment = (paymentId) => runPaymentDecision(PAYMENT_ACTION.APPROVE, paymentId, '');
+
+  const handleRejectPayment = (paymentId, reason) => {
+    if (paymentActionInFlightRef.current != null) return;
     if (!reason || !reason.trim()) {
       setPaymentActionError(t('lbl_rejection_reason_required'));
       return;
     }
+    return runPaymentDecision(PAYMENT_ACTION.REJECT, paymentId, reason.trim());
+  };
+
+  // Manual, READ-ONLY re-check of an unconfirmed action. It can only REMOVE the marker (when the records show a
+  // decision); it never sends an approve/reject and never makes the payment actionable again by itself.
+  const handleCheckPaymentOutcome = async (paymentId) => {
+    const adminId = adminActorIdRef.current;
+    if (!adminId || paymentActionInFlightRef.current != null) return;
+    paymentActionInFlightRef.current = paymentId;
     setPaymentActionInFlight(paymentId);
     setPaymentActionError('');
+    const sameSession = () => adminActorIdRef.current === adminId;
     try {
-      const { error } = await supabase.rpc('reject_payment', { p_payment_id: paymentId, p_reason: reason.trim() });
-      if (error) throw error;
-
-      const payment = paymentsList.find(p => p.id === paymentId);
-      setPaymentsList(prev => prev.map(p => (p.id === paymentId ? { ...p, status: 'rejected', rejection_reason: reason.trim(), reviewed_at: new Date().toISOString() } : p)));
-      if (payment) {
-        setBookingsList(prev => prev.map(b => (b.id === payment.booking_id ? { ...b, status: 'payment_rejected' } : b)));
+      const r = await checkMarkedPayment({ supabase, store: paymentMarkerStore, adminId, paymentId, getCurrentAdminId: currentAdminIdentity });
+      if (!sameSession()) return;
+      reloadPaymentMarkers();
+      applyPaymentRecords(r);
+      if (r.settled) {
+        if (r.outcome === PAYMENT_OUTCOME.CONFLICT || r.outcome === PAYMENT_OUTCOME.DECIDED) setPaymentActionError(t('lbl_payment_state_differs'));
+        else if (r.outcome === PAYMENT_OUTCOME.APPLIED && r.bookingMatches === false) setPaymentActionError(t('lbl_payment_state_inconsistent'));
+      } else if (r.reason === 'identity_changed') {
+        setPaymentActionError(t('lbl_payment_identity_changed'));
+      } else if (r.paymentMissing) {
+        setPaymentActionError(t('lbl_payment_not_visible'));
+      } else if (r.readFailed || r.reason === 'marker_storage_unreadable') {
+        setPaymentActionError(t('lbl_payment_outcome_unconfirmed'));
+      } else {
+        // A successful read that still shows the payment pending does NOT prove the earlier request failed.
+        setPaymentActionError(t('lbl_payment_still_pending'));
       }
-      setPaymentConfirmDialog(null);
-      setRejectionReasonDraft('');
-    } catch (err) {
-      console.error('Error rejecting payment:', err);
-      setPaymentActionError(t('lbl_payment_action_failed'));
-      // Deliberately not touching paymentsList/bookingsList here — a failed
-      // rejection must never leave the UI showing a state that didn't
-      // actually happen.
     } finally {
+      paymentActionInFlightRef.current = null;
       setPaymentActionInFlight(null);
     }
   };
@@ -4697,6 +4979,15 @@ hover:shadow-[0_0_35px_rgba(245,158,11,0.45)]
                   </div>
                 )}
 
+                {bookingActionError && (
+                  <div role="alert" className="mb-4 max-w-2xl mx-auto flex items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
+                    <span>{bookingActionError}</span>
+                    <button type="button" onClick={() => setBookingActionError('')} aria-label="Dismiss" className="flex-shrink-0 text-red-300/80 hover:text-red-200">
+                      <X size={16} />
+                    </button>
+                  </div>
+                )}
+
                 {activeClientBookings.length === 0 ? (
                   <div className="p-8 md:p-12 text-center rounded-2xl border border-zinc-900 bg-zinc-900/40 max-w-xl mx-auto shadow-xl">
                     <p className="text-zinc-400 mb-5 md:mb-6 text-sm leading-relaxed">{t('lbl_no_appointments')}</p>
@@ -4777,20 +5068,7 @@ hover:shadow-[0_0_35px_rgba(245,158,11,0.45)]
                             <>
                               <span className="text-xs px-3 py-1.5 bg-green-500/10 text-green-500 border border-green-500/20 rounded-full font-bold flex items-center gap-1"><CheckCircle size={12}/> {t('lbl_status_confirmed')}</span>
                               <button 
-                                onClick={() => {
-                                  setFormData({
-                                    serviceId: content.services.find(s => s.name === b.serviceName)?.id || '',
-                                    barberId: content.team.find(member => member.name === b.barberName)?.id || 'any',
-                                    date: b.date,
-                                    time: b.time,
-                                    name: b.name,
-                                    phone: b.phone,
-                                    email: b.email,
-                                    id: b.id
-                                  });
-                                  setStep(3);
-                                  setIsBookingModalOpen(true);
-                                }}
+                                onClick={() => handleOpenReschedule(b)}
                                 className="flex-1 md:flex-initial text-xs font-semibold bg-zinc-850 hover:bg-zinc-800 text-white px-3.5 py-2.5 rounded-lg border border-zinc-800 transition-colors"
                               >
                                 {t('lbl_reschedule')}
@@ -4805,20 +5083,7 @@ hover:shadow-[0_0_35px_rgba(245,158,11,0.45)]
                           ) : (
                             <>
                               <button 
-                                onClick={() => {
-                                  setFormData({
-                                    serviceId: content.services.find(s => s.name === b.serviceName)?.id || '',
-                                    barberId: content.team.find(member => member.name === b.barberName)?.id || 'any',
-                                    date: b.date,
-                                    time: b.time,
-                                    name: b.name,
-                                    phone: b.phone,
-                                    email: b.email,
-                                    id: b.id
-                                  });
-                                  setStep(3);
-                                  setIsBookingModalOpen(true);
-                                }}
+                                onClick={() => handleOpenReschedule(b)}
                                 className="flex-1 md:flex-initial text-xs font-semibold bg-zinc-850 hover:bg-zinc-800 text-white px-3.5 py-2.5 rounded-lg border border-zinc-800 transition-colors"
                               >
                                 {t('lbl_reschedule')}
@@ -5252,6 +5517,8 @@ text-white
             handleUnblockTimeSlot={handleUnblockTimeSlot}
             handleUpdateBookingStatus={handleUpdateBookingStatus}
             isOwnerVerified={isOwnerVerified}
+            unresolvedPaymentOps={unresolvedPaymentOps}
+            handleCheckPaymentOutcome={handleCheckPaymentOutcome}
             passwordChange={passwordChange}
             passwordError={passwordError}
             passwordSuccess={passwordSuccess}
@@ -5346,6 +5613,9 @@ text-white
               )}
               
               <div className="overflow-y-auto px-5 py-4 md:px-8 md:py-7">
+                {selectionNotice && typeof step === 'number' && step <= 3 && (
+                  <div role="status" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100">{selectionNotice}</div>
+                )}
                 {step === 1 && (
                   <div className="space-y-3 md:space-y-4">
                     <div className="mb-3 md:mb-4">
@@ -5549,7 +5819,7 @@ hover:shadow-[0_25px_60px_rgba(245,158,11,0.18)]
   "
   value={formData.date}
   onChange={(e) => setFormData({...formData, date: e.target.value})}
-  min={new Date().toISOString().split('T')[0]}
+  min={shopToday()}
   onKeyDown={(e) => e.preventDefault()}
   onPaste={(e) => e.preventDefault()}
   onDrop={(e) => e.preventDefault()}
@@ -5852,6 +6122,9 @@ ${
                       <p className="max-w-md mx-auto text-zinc-300 text-sm md:text-lg leading-6 md:leading-8 px-1 md:px-4">
                         {t('lbl_payment_submitted_message')}
                       </p>
+                      {receiptNotice && (
+                        <div role="status" className="max-w-sm mx-auto text-left rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 md:p-4 mt-4 text-amber-100 text-xs md:text-sm leading-relaxed">{receiptNotice}</div>
+                      )}
                       <div className="bg-amber-500/15 border-2 border-amber-500/40 rounded-xl p-3.5 md:p-5 max-w-sm mx-auto text-left shadow-lg shadow-amber-500/10 mt-5 md:mt-8">
                         <p className="text-amber-100/95 text-xs md:text-sm leading-relaxed font-medium">{t('lbl_payment_not_confirmed_notice')}</p>
                         <p className="text-amber-200/80 text-[11px] md:text-xs mt-2 pt-2 border-t border-amber-500/20">{t('lbl_hold_expiry_notice')}</p>
