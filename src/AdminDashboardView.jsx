@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { LOCAL_IMAGES, OWNER_LOGO_URL, imageOr, handleImageError } from './lib/imageFallback.js';   // Rev3.2: image reliability
 import { shopToday } from './lib/bookingTime.js';
+import SettingField from './lib/SettingField.jsx';   // Rev3.4: settings reliability
 import {
   AlertCircle,
   Calendar,
@@ -90,7 +92,9 @@ function AdminDashboardView({
   paymentSettingsSaveStatus,
   paymentsList,
   previewTimeFormat,
-  saveGeneralSettings,
+  saveSettingsField,
+  settingsLoad,
+  paymentSettingsLoad,
   saveStatus,
   scrollTo,
   setAdminBlockSlotModal,
@@ -127,6 +131,9 @@ function AdminDashboardView({
   // app needs to know about it) — everything else stays lifted to App.jsx
   // as before.
   const [paymentFilter, setPaymentFilter] = useState('review');
+  const settingsReady = settingsLoad === 'loaded';                 // Rev3.4
+  const paymentSettingsReady = paymentSettingsLoad === 'loaded';   // Rev3.4
+  const paymentSaveMessage = [paymentSettingsSaveStatus, paymentMethodSaveStatus].find((s) => typeof s === 'string' && s.startsWith('Error')) || null;   // Rev3.4.3
 
   return !isOwnerVerified ? (
           // Security guard: if somehow isAdminView=true but owner is not verified, boot them
@@ -155,7 +162,7 @@ function AdminDashboardView({
                 {/* Left: Logo + Shop Name */}
                 <div className="flex items-center gap-3 justify-center md:justify-start">
                   <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-amber-500 flex-shrink-0">
-                    <img src="https://i.ibb.co/dwRQd4t0/logo.jpg" alt="Logo" className="w-full h-full object-cover" onError={(e) => { e.target.src = "https://images.unsplash.com/photo-1585747860715-2ba37e788b70?w=100"; }} />
+                    <img src={OWNER_LOGO_URL} alt="Logo" className="w-full h-full object-cover" onError={(e) => handleImageError(e, LOCAL_IMAGES.logo)} />
                   </div>
                   <span className="text-lg md:text-xl font-bold tracking-tight text-white uppercase whitespace-nowrap">
                     {content.shopName.split(' ')[0]} <span className="font-light text-amber-500">{content.shopName.split(' ')[1] || t('lbl_barbershop_suffix')}</span>
@@ -531,7 +538,7 @@ function AdminDashboardView({
                     {content.team.map(b => (
                       <div key={b.id} className="bg-zinc-900 border border-zinc-850 rounded-xl overflow-hidden flex flex-col">
                         <div className="h-48 overflow-hidden relative">
-                          <img src={b.img || 'https://images.unsplash.com/photo-1622286342621-4bd786c2447c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80'} alt={b.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                          <img src={imageOr(b.img, LOCAL_IMAGES.teamMember)} alt={b.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                         </div>
                         <div className="p-6 flex-grow flex flex-col">
                           <div className="flex justify-between items-start mb-2">
@@ -644,7 +651,7 @@ function AdminDashboardView({
                       {sortedProducts.map((p, idx, arr) => (
                         <div key={p.id} className="bg-zinc-900 border border-zinc-850 rounded-xl overflow-hidden flex flex-col">
                           <div className="aspect-[4/5] overflow-hidden relative bg-zinc-950">
-                            <img src={p.img || 'https://images.unsplash.com/photo-1585747860715-2ba37e788b70?w=800'} alt={p.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                            <img src={imageOr(p.img, LOCAL_IMAGES.product)} alt={p.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                           </div>
                           <div className="p-5 flex-grow flex flex-col">
                             <h4 className="font-bold text-white text-lg">{p.name}</h4>
@@ -855,6 +862,11 @@ function AdminDashboardView({
               {/* Tab Content: Settings */}
               {adminTab === 'settings' && (
                 <div className="max-w-3xl mx-auto space-y-6">
+                  {!settingsReady && (
+                    <div role="status" id="settings-load-notice" className={settingsLoad === 'loading' ? 'rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200' : 'p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm'}>
+                      {settingsLoad === 'failed' ? t('lbl_settings_load_failed') : settingsLoad === 'missing' ? t('lbl_settings_missing') : t('lbl_settings_loading')}
+                    </div>
+                  )}
                   <div className="bg-zinc-900 border border-zinc-850 rounded-xl p-6">
                     <h4 className="text-lg font-bold text-white mb-6 border-b border-zinc-800 pb-3 flex items-center gap-2">
                       <Settings size={18} className="text-amber-500" /> {t('lbl_general_website_settings')}
@@ -864,45 +876,50 @@ function AdminDashboardView({
                       <div className="grid grid-cols-2 gap-4">
                         <div>
                           <label htmlFor="settings-shop-name" className="block text-xs text-zinc-400 mb-1.5 font-medium uppercase tracking-wider">{t('lbl_shop_name')}</label>
-                          <input 
+                          <SettingField
                             id="settings-shop-name"
-                            type="text" 
+                            type="text"
                             className="w-full p-3 bg-zinc-950 border border-zinc-850 rounded-xl text-white outline-none focus:border-amber-500 transition-colors"
-                            defaultValue={content.shopName}
-                            onBlur={(e) => saveGeneralSettings({ shopName: e.target.value })}
+                            value={content.shopName}
+                            disabled={!settingsReady}
+                            onCommit={(v) => saveSettingsField('shopName', 'shopName', v)}
                           />
                         </div>
                         <div>
                           <label htmlFor="settings-hero-btn" className="block text-xs text-zinc-400 mb-1.5 font-medium uppercase tracking-wider">{t('lbl_hero_button_text')}</label>
-                          <input 
+                          <SettingField
                             id="settings-hero-btn"
-                            type="text" 
+                            type="text"
                             className="w-full p-3 bg-zinc-950 border border-zinc-850 rounded-xl text-white outline-none focus:border-amber-500 transition-colors"
-                            defaultValue={content.hero.btnText}
-                            onBlur={(e) => saveGeneralSettings({ hero: { ...content.hero, btnText: e.target.value } })}
+                            value={content.hero.btnText}
+                            disabled={!settingsReady}
+                            onCommit={(v) => saveSettingsField('hero', 'btnText', v)}
                           />
                         </div>
                       </div>
 
                       <div>
                         <label htmlFor="settings-hero-headline" className="block text-xs text-zinc-400 mb-1.5 font-medium uppercase tracking-wider">{t('lbl_hero_headline')}</label>
-                        <input 
+                        <SettingField
                           id="settings-hero-headline"
-                          type="text" 
+                          type="text"
                           className="w-full p-3 bg-zinc-950 border border-zinc-850 rounded-xl text-white outline-none focus:border-amber-500 transition-colors"
-                          defaultValue={content.hero.title}
-                          onBlur={(e) => saveGeneralSettings({ hero: { ...content.hero, title: e.target.value } })}
+                          value={content.hero.title}
+                          disabled={!settingsReady}
+                          onCommit={(v) => saveSettingsField('hero', 'title', v)}
                         />
                       </div>
 
                       <div>
                         <label htmlFor="settings-hero-subtitle" className="block text-xs text-zinc-400 mb-1.5 font-medium uppercase tracking-wider">{t('lbl_hero_subtitle')}</label>
-                        <textarea 
+                        <SettingField
+                          as="textarea"
                           id="settings-hero-subtitle"
                           rows="3"
                           className="w-full p-3 bg-zinc-950 border border-zinc-850 rounded-xl text-white outline-none focus:border-amber-500 transition-colors resize-none animate-none"
-                          defaultValue={content.hero.subtitle}
-                          onBlur={(e) => saveGeneralSettings({ hero: { ...content.hero, subtitle: e.target.value } })}
+                          value={content.hero.subtitle}
+                          disabled={!settingsReady}
+                          onCommit={(v) => saveSettingsField('hero', 'subtitle', v)}
                         />
                       </div>
                     </div>
@@ -916,34 +933,37 @@ function AdminDashboardView({
                     <div className="space-y-4">
                       <div>
                         <label htmlFor="settings-address" className="block text-xs text-zinc-400 mb-1.5 font-medium uppercase tracking-wider">{t('lbl_business_address')}</label>
-                        <input 
+                        <SettingField
                           id="settings-address"
-                          type="text" 
+                          type="text"
                           className="w-full p-3 bg-zinc-950 border border-zinc-850 rounded-xl text-white outline-none focus:border-amber-500 transition-colors"
-                          defaultValue={content.contact.address}
-                          onBlur={(e) => saveGeneralSettings({ contact: { ...content.contact, address: e.target.value } })}
+                          value={content.contact.address}
+                          disabled={!settingsReady}
+                          onCommit={(v) => saveSettingsField('contact', 'address', v)}
                         />
                       </div>
 
                       <div className="grid grid-cols-2 gap-4">
                         <div>
                           <label htmlFor="settings-phone" className="block text-xs text-zinc-400 mb-1.5 font-medium uppercase tracking-wider">{t('lbl_phone')}</label>
-                          <input 
+                          <SettingField
                             id="settings-phone"
-                            type="text" 
+                            type="text"
                             className="w-full p-3 bg-zinc-950 border border-zinc-850 rounded-xl text-white outline-none focus:border-amber-500 transition-colors"
-                            defaultValue={content.contact.phone}
-                            onBlur={(e) => saveGeneralSettings({ contact: { ...content.contact, phone: e.target.value } })}
+                            value={content.contact.phone}
+                            disabled={!settingsReady}
+                            onCommit={(v) => saveSettingsField('contact', 'phone', v)}
                           />
                         </div>
                         <div>
                           <label htmlFor="settings-hours" className="block text-xs text-zinc-400 mb-1.5 font-medium uppercase tracking-wider">{t('lbl_operating_hours_text')}</label>
-                          <input 
+                          <SettingField
                             id="settings-hours"
-                            type="text" 
+                            type="text"
                             className="w-full p-3 bg-zinc-950 border border-zinc-850 rounded-xl text-white outline-none focus:border-amber-500 transition-colors"
-                            defaultValue={content.contact.hours}
-                            onBlur={(e) => saveGeneralSettings({ contact: { ...content.contact, hours: e.target.value } })}
+                            value={content.contact.hours}
+                            disabled={!settingsReady}
+                            onCommit={(v) => saveSettingsField('contact', 'hours', v)}
                           />
                         </div>
                       </div>
@@ -1013,7 +1033,7 @@ function AdminDashboardView({
                       <div className="flex gap-3">
                         <button
                           onClick={handleSaveTimeFormat}
-                          disabled={timeFormatLoading || previewTimeFormat === timeFormatSetting}
+                          disabled={timeFormatLoading || previewTimeFormat === timeFormatSetting || !settingsReady}
                           className="flex-1 py-3 bg-amber-500 hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed text-zinc-950 font-bold rounded-xl transition-colors flex items-center justify-center gap-2"
                         >
                           {timeFormatLoading ? (
@@ -1058,34 +1078,38 @@ function AdminDashboardView({
                     <div className="space-y-4">
                       <div>
                         <label htmlFor="settings-about-small-heading" className="block text-xs text-zinc-400 mb-1.5 font-medium uppercase tracking-wider">{t('lbl_about_small_heading')}</label>
-                        <input
+                        <SettingField
                           id="settings-about-small-heading"
                           type="text"
                           className="w-full p-3 bg-zinc-950 border border-zinc-850 rounded-xl text-white outline-none focus:border-amber-500 transition-colors"
-                          defaultValue={content.about.smallHeading}
-                          onBlur={(e) => saveGeneralSettings({ about: { ...content.about, smallHeading: e.target.value } })}
+                          value={content.about.smallHeading}
+                          disabled={!settingsReady}
+                          onCommit={(v) => saveSettingsField('about', 'smallHeading', v)}
                         />
                       </div>
 
                       <div>
                         <label htmlFor="settings-about-title" className="block text-xs text-zinc-400 mb-1.5 font-medium uppercase tracking-wider">{t('lbl_about_main_title')}</label>
-                        <input
+                        <SettingField
                           id="settings-about-title"
                           type="text"
                           className="w-full p-3 bg-zinc-950 border border-zinc-850 rounded-xl text-white outline-none focus:border-amber-500 transition-colors"
-                          defaultValue={content.about.title}
-                          onBlur={(e) => saveGeneralSettings({ about: { ...content.about, title: e.target.value } })}
+                          value={content.about.title}
+                          disabled={!settingsReady}
+                          onCommit={(v) => saveSettingsField('about', 'title', v)}
                         />
                       </div>
 
                       <div>
                         <label htmlFor="settings-about-text" className="block text-xs text-zinc-400 mb-1.5 font-medium uppercase tracking-wider">{t('lbl_about_description_text')}</label>
-                        <textarea
+                        <SettingField
+                          as="textarea"
                           id="settings-about-text"
                           rows="5"
                           className="w-full p-3 bg-zinc-950 border border-zinc-850 rounded-xl text-white outline-none focus:border-amber-500 transition-colors resize-none animate-none"
-                          defaultValue={content.about.text}
-                          onBlur={(e) => saveGeneralSettings({ about: { ...content.about, text: e.target.value } })}
+                          value={content.about.text}
+                          disabled={!settingsReady}
+                          onCommit={(v) => saveSettingsField('about', 'text', v)}
                         />
                       </div>
                     </div>
@@ -1122,6 +1146,7 @@ function AdminDashboardView({
                             type="file"
                             accept="image/*"
                             onChange={(e) => handleAboutImageUpload(e)}
+                            disabled={!settingsReady}
                             className="w-full p-3 bg-zinc-950 border border-zinc-800 rounded-xl text-white outline-none focus:border-amber-500 transition-colors cursor-pointer file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-500 file:text-zinc-950 hover:file:bg-amber-600"
                           />
                         </div>
@@ -1131,7 +1156,8 @@ function AdminDashboardView({
                       {/* Remove Custom Image Button */}
                       {content.about.customImage && (
                         <button
-                          onClick={() => saveGeneralSettings({ about: { ...content.about, customImage: null } })}
+                          onClick={() => saveSettingsField('about', 'customImage', null)}
+                          disabled={!settingsReady}
                           className="w-full py-2.5 px-4 bg-red-500/20 hover:bg-red-500/30 text-red-400 font-medium rounded-xl transition-colors border border-red-500/30 text-sm"
                         >
                           {t('lbl_remove_custom_image')}
@@ -1151,29 +1177,36 @@ function AdminDashboardView({
                       <CreditCard size={18} className="text-amber-500" /> {t('lbl_payment_settings')}
                     </h4>
                     <p className="text-zinc-400 text-xs mt-3 mb-4">{t('lbl_payment_settings_desc')}</p>
+                    {!paymentSettingsReady && (
+                      <div role="status" id="payment-settings-load-notice" className={paymentSettingsLoad === 'loading' ? 'mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200' : 'mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm'}>
+                        {paymentSettingsLoad === 'failed' ? t('lbl_payment_settings_load_failed') : paymentSettingsLoad === 'missing' ? t('lbl_payment_settings_missing') : t('lbl_payment_settings_loading')}
+                      </div>
+                    )}
 
                     <div className="grid grid-cols-2 gap-4 mb-6">
                       <div>
                         <label htmlFor="settings-payment-amount" className="block text-xs text-zinc-400 mb-1.5 font-medium uppercase tracking-wider">{t('lbl_booking_amount')}</label>
-                        <input
+                        <SettingField
                           id="settings-payment-amount"
                           type="number"
                           min="0"
                           step="0.01"
                           className="w-full p-3 bg-zinc-950 border border-zinc-850 rounded-xl text-white outline-none focus:border-amber-500 transition-colors"
-                          defaultValue={paymentSettings?.booking_amount ?? ''}
-                          onBlur={(e) => savePaymentSettings({ booking_amount: e.target.value })}
+                          value={paymentSettings?.booking_amount ?? ''}
+                          disabled={!paymentSettingsReady}
+                          onCommit={(v) => savePaymentSettings({ booking_amount: v })}
                         />
                       </div>
                       <div>
                         <label htmlFor="settings-payment-currency" className="block text-xs text-zinc-400 mb-1.5 font-medium uppercase tracking-wider">{t('lbl_currency')}</label>
-                        <input
+                        <SettingField
                           id="settings-payment-currency"
                           type="text"
                           maxLength="6"
                           className="w-full p-3 bg-zinc-950 border border-zinc-850 rounded-xl text-white outline-none focus:border-amber-500 transition-colors"
-                          defaultValue={paymentSettings?.currency || ''}
-                          onBlur={(e) => savePaymentSettings({ currency: e.target.value.trim().toUpperCase() || 'ETB' })}
+                          value={paymentSettings?.currency || ''}
+                          disabled={!paymentSettingsReady}
+                          onCommit={(v) => savePaymentSettings({ currency: v.trim().toUpperCase() || 'ETB' })}
                         />
                       </div>
                     </div>
@@ -1204,30 +1237,31 @@ function AdminDashboardView({
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div>
                               <label className="block text-[11px] text-zinc-500 mb-1 font-medium uppercase tracking-wider">{t('lbl_account_holder')}</label>
-                              <input
+                              <SettingField
                                 type="text"
                                 className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-lg text-white text-sm outline-none focus:border-amber-500 transition-colors"
-                                defaultValue={m.account_holder_name || ''}
-                                onBlur={(e) => savePaymentMethod(m.id, { account_holder_name: e.target.value })}
+                                value={m.account_holder_name || ''}
+                                onCommit={(v) => savePaymentMethod(m.id, { account_holder_name: v })}
                               />
                             </div>
                             <div>
                               <label className="block text-[11px] text-zinc-500 mb-1 font-medium uppercase tracking-wider">{t('lbl_account_number')}</label>
-                              <input
+                              <SettingField
                                 type="text"
                                 className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-lg text-white text-sm outline-none focus:border-amber-500 transition-colors font-mono"
-                                defaultValue={m.account_number || ''}
-                                onBlur={(e) => savePaymentMethod(m.id, { account_number: e.target.value })}
+                                value={m.account_number || ''}
+                                onCommit={(v) => savePaymentMethod(m.id, { account_number: v })}
                               />
                             </div>
                           </div>
                           <div className="mt-3">
                             <label className="block text-[11px] text-zinc-500 mb-1 font-medium uppercase tracking-wider">{t('lbl_instructions')}</label>
-                            <textarea
+                            <SettingField
+                              as="textarea"
                               rows="2"
                               className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-lg text-white text-sm outline-none focus:border-amber-500 transition-colors resize-none"
-                              defaultValue={m.instructions || ''}
-                              onBlur={(e) => savePaymentMethod(m.id, { instructions: e.target.value })}
+                              value={m.instructions || ''}
+                              onCommit={(v) => savePaymentMethod(m.id, { instructions: v })}
                             />
                           </div>
                         </div>
@@ -1236,11 +1270,11 @@ function AdminDashboardView({
 
                     {(paymentSettingsSaveStatus || paymentMethodSaveStatus) && (
                       <div className={`mt-4 text-center p-3 font-semibold text-sm rounded-xl border ${
-                        paymentSettingsSaveStatus === 'error' || paymentMethodSaveStatus === 'error'
+                        paymentSettingsSaveStatus === 'error' || paymentMethodSaveStatus === 'error' || paymentSaveMessage
                           ? 'bg-red-500/10 text-red-400 border-red-500/20'
                           : 'bg-amber-500/10 text-amber-500 border-amber-500/20 animate-pulse'
                       }`}>
-                        {paymentSettingsSaveStatus === 'error' || paymentMethodSaveStatus === 'error' ? t('lbl_payment_settings_save_error') : t('lbl_payment_settings_saved')}
+                        {paymentSaveMessage || (paymentSettingsSaveStatus === 'error' || paymentMethodSaveStatus === 'error' ? t('lbl_payment_settings_save_error') : t('lbl_payment_settings_saved'))}
                       </div>
                     )}
                   </div>
