@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 800" role="img" aria-label="Product photo not available">
+  <!-- Kemekem generic placeholder: not a photo of a real product -->
+  <rect width="640" height="800" fill="#18181b"/>
+  <rect x="270" y="190" width="100" height="70" rx="12" fill="#27272a" stroke="#f59e0b" stroke-opacity="0.55" stroke-width="6"/>
+  <path d="M250 260h140c22 0 40 18 40 40v290c0 22-18 40-40 40H250c-22 0-40-18-40-40V300c0-22 18-40 40-40z" fill="#27272a" stroke="#f59e0b" stroke-opacity="0.55" stroke-width="6"/>
+  <rect x="250" y="370" width="140" height="120" rx="10" fill="none" stroke="#f59e0b" stroke-opacity="0.35" stroke-width="4"/>
+</svg>

@@ -15,8 +15,17 @@ import { PAYMENT_ACTION, PAYMENT_OUTCOME } from './lib/adminPaymentActions.js';
 import { runMarkedPaymentAction, checkMarkedPayment, currentAuthUserId } from './lib/markedPaymentAction.js';
 import { createPaymentMarkerStore } from './lib/paymentOpMarkers.js';
 import { resolveStoredSelection } from './lib/stableSelection.js';
+import { CATALOG_STATUS, CATALOG_REQUEST_TIMEOUT_MS, readCatalog, checkSelection, catalogUsable, createLatestOnly } from './lib/bookingCatalog.js';
+import { blocksDayLocally, findActiveBookingOnDay, isDayRuleRefusal, isDayRuleExempt } from './lib/dayRule.js';
+import { LOCAL_IMAGES, OWNER_LOGO_URL, imageOr, handleImageError, markImageMissing } from './lib/imageFallback.js';   // Rev3.2: image reliability
+import { createBookingAutoClose, isBookingSuccessStep, emptyBookingForm } from './lib/bookingAutoClose.js';   // Rev3.3: booking window lifecycle
+import { SETTINGS_LOAD, SETTINGS_NOT_LOADED_STATUS, SETTINGS_ROW_MISSING_STATUS, SETTINGS_ROW_CHANGED_STATUS, SETTINGS_REQUEST_TIMEOUT_MS, PAYMENT_SETTINGS_MISSING_STATUS, PAYMENT_METHOD_MISSING_STATUS, SETTINGS_COLUMNS, GALLERY_CHANGED_STATUS, nextLoadState, settingsColumnFor, settingsGroupFor, applySettingsPatch, decideSettingsWrite, settingsKeyValue, settingsConflictStatus, settingsFailureStatus, changedSettingsFields, changedRowColumns, isVersionToken, sameStoredValue, classifyWriteResult, interpretZeroRows, interpretUnknownOutcome, createSerialQueue, applyGalleryOperation, galleryFailureStatus, parseBookingAmount, sameSettingValue } from './lib/settingsFields.js';   // Rev3.4 – Rev3.4.4: settings reliability
 import { describeServerError } from './lib/serverMessages.js';
 import { getSharedAnonymousSessionManager } from './lib/anonymousSession.js';
+import {
+  AVAILABILITY_REFRESH_MS, AVAILABILITY_REQUEST_TIMEOUT_MS, AVAILABILITY_STALE_AFTER_MS,
+  parseBlockedRows, sameSlotMap, replaceSlotScope, computeAvailableSlots, fetchAvailabilitySnapshot, fetchAllBlockedSlots, verifySlotUnblocked, createRequestOrder,
+} from './lib/availabilitySync.js';
 
 // Owner-only admin dashboard, code-split so ordinary site visitors never
 // download or parse it — only fetched when the shop owner actually opens
@@ -152,6 +161,14 @@ const TRANSLATIONS = {
     lbl_duplicate_booking_error: 'You already have an appointment on this day. Please reschedule your existing appointment instead.',
     lbl_loading_availability: 'Loading availability...',
     lbl_no_availability: 'No available time slots for this date. Please choose another date.',
+    lbl_availability_error: 'We could not load the available times. Please check your connection and try again.',
+    lbl_retry: 'Retry',
+    lbl_catalog_loading: 'Loading our services and barbers...',
+    lbl_catalog_error: 'We could not load our services and barbers. Please check your connection and try again.',
+    lbl_catalog_empty: 'Online booking is not available at the moment. Please try again later or call the shop.',
+    lbl_selection_outdated: 'The service or barber you chose is no longer available. Please choose again.',
+    lbl_duplicate_reschedule_error: 'You already have an appointment on that day. Choose another day, or cancel that appointment first.',
+    lbl_selected_time_unavailable: 'The time you selected is no longer available. Please choose another available time.',
     lbl_shop_closed_day: 'The shop is closed on this day. Please choose another date.',
     lbl_block_time_slot: 'Block Time Slot',
     lbl_blocked_slots: 'Blocked Slots',
@@ -206,6 +223,12 @@ const TRANSLATIONS = {
     lbl_save_look: 'Save Look',
     lbl_manage_looks_desc: 'Manage up to 10 photos of your haircuts displayed directly in the live gallery.',
     lbl_general_website_settings: 'General Website Settings',
+    lbl_settings_loading: 'Loading the saved settings… The fields can be edited once they have loaded.',
+    lbl_settings_load_failed: 'The saved settings could not be loaded, so saving is turned off to protect them. Reload the page to try again.',
+    lbl_payment_settings_loading: 'Loading the saved payment settings…',
+    lbl_payment_settings_load_failed: 'The saved payment settings could not be loaded, so saving is turned off. Reload the page to try again.',
+    lbl_settings_missing: 'The settings record was not found in the database, so saving is turned off. Nothing is created automatically: the record has to be restored in the database.',
+    lbl_payment_settings_missing: 'The payment settings record was not found in the database, so saving is turned off. Nothing is created automatically.',
     lbl_shop_name: 'Shop Name',
     lbl_hero_button_text: 'Hero Button Text',
     lbl_hero_headline: 'Hero Headline',
@@ -495,6 +518,14 @@ const TRANSLATIONS = {
     lbl_duplicate_booking_error: 'በዚህ ቀን ቀደም ሲል ቀጠሮ ይዘዋል። እባክዎ ያለውን ቀጠሮዎን ያሻሽሉ።',
     lbl_loading_availability: 'ክፍት ሰዓቶች ስናገኝ...',
     lbl_no_availability: 'በዚህ ቀን ክፍት ሰዓት አለም። ሌላ ቀን ይምረጡ።',
+    lbl_availability_error: 'ክፍት ሰዓቶችን ማምጣት አልተቻለም። ግንኙነትዎን ያረጋግጡ እና እንደገና ይሞክሩ።',
+    lbl_retry: 'እንደገና ሞክር',
+    lbl_catalog_loading: 'አገልግሎቶችንና ባለሙያዎችን በመጫን ላይ...',
+    lbl_catalog_error: 'አገልግሎቶችንና ባለሙያዎችን ማምጣት አልተቻለም። ግንኙነትዎን ያረጋግጡ እና እንደገና ይሞክሩ።',
+    lbl_catalog_empty: 'የመስመር ላይ ቀጠሮ ማስያዝ በአሁኑ ጊዜ አይገኝም። እባክዎ ቆይተው ይሞክሩ ወይም ወደ ሱቁ ይደውሉ።',
+    lbl_selection_outdated: 'የመረጡት አገልግሎት ወይም ባለሙያ ከአሁን በኋላ አይገኝም። እባክዎ እንደገና ይምረጡ።',
+    lbl_duplicate_reschedule_error: 'በዚያ ቀን ሌላ ቀጠሮ አለዎት። ሌላ ቀን ይምረጡ፣ ወይም ያንን ቀጠሮ መጀመሪያ ይሰርዙ።',
+    lbl_selected_time_unavailable: 'የመረጡት ሰዓት አሁን ክፍት አይደለም። እባክዎ ሌላ ክፍት ሰዓት ይምረጡ።',
     lbl_shop_closed_day: 'ሱቁ በዚህ ቀን ዝግ ነው። ሌላ ቀን ይምረጡ።',
     lbl_block_time_slot: 'ሰዓቱን አግድ',
     lbl_blocked_slots: 'የተገደበ ሰዓቶች',
@@ -549,6 +580,12 @@ const TRANSLATIONS = {
     lbl_save_look: 'ስታይል አስቀምጥ',
     lbl_manage_looks_desc: 'በቀጥታ በጋለሪ ውስጥ የሚታዩ እስከ 10 የፀጉር አቆራረጥ ፎቶዎችን ያስተዳድሩ።',
     lbl_general_website_settings: 'አጠቃላይ የድረ-ገጽ ቅንብሮች',
+    lbl_settings_loading: 'የተቀመጡ ቅንብሮች በመጫን ላይ ናቸው… ከተጫኑ በኋላ መስኮቹን ማስተካከል ይችላሉ።',
+    lbl_settings_load_failed: 'የተቀመጡ ቅንብሮችን መጫን አልተቻለም፤ ለመጠበቅ ሲባል ማስቀመጥ ተዘግቷል። እንደገና ለመሞከር ገጹን ያድሱ።',
+    lbl_payment_settings_loading: 'የተቀመጡ የክፍያ ቅንብሮች በመጫን ላይ ናቸው…',
+    lbl_payment_settings_load_failed: 'የተቀመጡ የክፍያ ቅንብሮችን መጫን አልተቻለም፤ ማስቀመጥ ተዘግቷል። እንደገና ለመሞከር ገጹን ያድሱ።',
+    lbl_settings_missing: 'የቅንብሮች መዝገብ በዳታቤዝ ውስጥ አልተገኘም፤ ስለዚህ ማስቀመጥ ተዘግቷል። ምንም በራሱ አይፈጠርም፤ መዝገቡ በዳታቤዝ ውስጥ መመለስ አለበት።',
+    lbl_payment_settings_missing: 'የክፍያ ቅንብሮች መዝገብ በዳታቤዝ ውስጥ አልተገኘም፤ ስለዚህ ማስቀመጥ ተዘግቷል። ምንም በራሱ አይፈጠርም።',
     lbl_shop_name: 'የሱቅ ስም',
     lbl_hero_button_text: 'የዋና ገፅ አዝራር ጽሑፍ',
     lbl_hero_headline: 'የዋና ገፅ ርዕስ',
@@ -788,9 +825,9 @@ const DEFAULT_CONTENT = {
     { id: 's6', name: 'Scalp Treatment', price: '600 ETB', duration: '30 min', iconName: 'Sparkles', desc: 'Deep cleaning, exfoliating, and massaging.' },
   ],
   team: [
-    { id: 'b1', name: 'Dawit Mekonnen', role: 'Master Barber', experience: '12 Years', rating: 4.9, email: 'dawit@kemekem.com', img: 'https://images.unsplash.com/photo-1622286342621-4bd786c2447c?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=100' },
-    { id: 'b2', name: 'Abel Tesfaye', role: 'Fade Specialist', experience: '8 Years', rating: 4.8, email: 'abel@kemekem.com', img: 'https://images.unsplash.com/photo-1618306644026-9f8e818b2c45?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=100' },
-    { id: 'b3', name: 'Yonatan Alemu', role: 'Beard Expert', experience: '5 Years', rating: 4.7, email: 'yonatan@kemekem.com', img: 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=100' },
+    { id: 'b1', name: 'Dawit Mekonnen', role: 'Master Barber', experience: '12 Years', rating: 4.9, email: 'dawit@kemekem.com', img: LOCAL_IMAGES.teamMember },
+    { id: 'b2', name: 'Abel Tesfaye', role: 'Fade Specialist', experience: '8 Years', rating: 4.8, email: 'abel@kemekem.com', img: LOCAL_IMAGES.teamMember },
+    { id: 'b3', name: 'Yonatan Alemu', role: 'Beard Expert', experience: '5 Years', rating: 4.7, email: 'yonatan@kemekem.com', img: LOCAL_IMAGES.teamMember },
   ],
   reviews: [
     { id: 'r1', name: 'Ephrem B.', text: 'Best fade in Addis! The attention to detail is unmatched.', rating: 5, date: '2 weeks ago' },
@@ -804,14 +841,14 @@ const DEFAULT_CONTENT = {
     hours: 'Mon-Sun: 06:00 - 21:00'
   },
   recentLooks: [
-    { id: 'look1', img: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=100' },
-    { id: 'look2', img: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=100' },
-    { id: 'look3', img: 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=100' }
+    { id: 'look1', img: LOCAL_IMAGES.gallery[0] },
+    { id: 'look2', img: LOCAL_IMAGES.gallery[1] },
+    { id: 'look3', img: LOCAL_IMAGES.gallery[2] }
   ],
   products: [
-    { id: 'prod1', name: 'Premium Beard Oil', price: '450 ETB', description: 'A lightweight blend of natural oils that softens facial hair, calms itchiness, and leaves a subtle, masculine scent all day.', phone: '0924657777', img: 'https://images.unsplash.com/photo-1621607512214-68297480165e?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=90', displayOrder: 0 },
-    { id: 'prod2', name: 'Matte Hair Pomade', price: '600 ETB', description: 'Strong hold with a natural matte finish — shapes and controls any style without the shine or greasy feel.', phone: '0924657777', img: 'https://images.unsplash.com/photo-1585232351009-aa87416fca90?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=90', displayOrder: 1 },
-    { id: 'prod3', name: 'Kemekem Grooming Kit', price: '1800 ETB', description: 'Our complete at-home grooming set — beard oil, pomade, comb, and trimmer scissors — everything you need to maintain your Kemekem look between visits.', phone: '0924657777', img: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=90', displayOrder: 2 }
+    { id: 'prod1', name: 'Premium Beard Oil', price: '450 ETB', description: 'A lightweight blend of natural oils that softens facial hair, calms itchiness, and leaves a subtle, masculine scent all day.', phone: '0924657777', img: LOCAL_IMAGES.product, displayOrder: 0 },
+    { id: 'prod2', name: 'Matte Hair Pomade', price: '600 ETB', description: 'Strong hold with a natural matte finish — shapes and controls any style without the shine or greasy feel.', phone: '0924657777', img: LOCAL_IMAGES.product, displayOrder: 1 },
+    { id: 'prod3', name: 'Kemekem Grooming Kit', price: '1800 ETB', description: 'Our complete at-home grooming set — beard oil, pomade, comb, and trimmer scissors — everything you need to maintain your Kemekem look between visits.', phone: '0924657777', img: LOCAL_IMAGES.product, displayOrder: 2 }
   ]
 };
 
@@ -902,6 +939,15 @@ const getShopHoursForDate = (hoursText, dateStr) => {
 
 export default function App() {
   const [content, setContent] = useState(DEFAULT_CONTENT);
+  // Rev3 (O-2): the services and barbers the booking wizard may OFFER and the app may WRITE are only those the database
+  // returned (lib/bookingCatalog.js). `content` keeps the public sections' appearance (built-in samples until the database
+  // answers); it is never used for a booking, a reschedule or availability.
+  const [bookingCatalog, setBookingCatalog] = useState({ status: CATALOG_STATUS.LOADING, services: [], team: [] });
+  const catalogOrderRef = useRef(null);
+  if (!catalogOrderRef.current) catalogOrderRef.current = createLatestOnly();
+  const catalogReady = catalogUsable(bookingCatalog);
+  // A reschedule / new payment attempt asked for before the catalogue arrived waits here and opens once it is ready.
+  const [pendingStoredOpen, setPendingStoredOpen] = useState(null);
   const [user, setUser] = useState(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   // ─── Mobile menu scroll indicator (added) ──────────────────────────────
@@ -1015,6 +1061,28 @@ export default function App() {
   const bookingModalTriggerRef = useRef(null);
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({ serviceId: '', barberId: '', date: '', time: '', name: '', phone: '', email: '' });
+  // Rev3.3: the automatic close after a success screen ("Payment Submitted" 6 s, a successful reschedule 5 s) belongs to the
+  // workflow that showed it. Opening or closing the booking window begins a new workflow and voids every earlier automatic
+  // close, and so does unmounting (src/lib/bookingAutoClose.js): an old timer can never close or reset another booking.
+  const bookingAutoCloseRef = useRef(null);
+  if (bookingAutoCloseRef.current === null) bookingAutoCloseRef.current = createBookingAutoClose();
+  const bookingStepRef = useRef(step);
+  bookingStepRef.current = step;
+  useEffect(() => {
+    const autoClose = bookingAutoCloseRef.current;
+    autoClose.invalidate();
+    // a FINISHED workflow (still on its success screen) closed by Escape, the close button or the backdrop is reset now, as its
+    // automatic close would have reset it; an unfinished workflow keeps its state exactly as before
+    if (!isBookingModalOpen && isBookingSuccessStep(bookingStepRef.current)) { setStep(1); setFormData(emptyBookingForm()); }
+    return () => autoClose.invalidate();
+  }, [isBookingModalOpen]);
+  // Closes a finished workflow ("Return to home" and the automatic close): the same three updates as before, plus the cancel
+  const closeFinishedBooking = () => {
+    bookingAutoCloseRef.current.cancel();
+    setIsBookingModalOpen(false);
+    setStep(1);
+    setFormData(emptyBookingForm());
+  };
   const [formErrors, setFormErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -1022,6 +1090,20 @@ export default function App() {
   // Config loaded from Supabase — never invented client-side.
   const [paymentMethods, setPaymentMethods] = useState([]); // ALL methods (admin manages all; customer UI filters to enabled)
   const [paymentSettings, setPaymentSettings] = useState(null); // { booking_amount, currency }
+  // Rev3.4: saving is possible only once the database has answered (see src/lib/settingsFields.js).
+  const [settingsLoad, setSettingsLoad] = useState(SETTINGS_LOAD.LOADING);
+  const [paymentSettingsLoad, setPaymentSettingsLoad] = useState(SETTINGS_LOAD.LOADING);
+  // Rev3.4.1 / Rev3.4.3: saves run one at a time, in order; every save of an existing row is conditional on its version
+  // token (updated_at, the exact string the server returned; never parsed, never created here).
+  const settingsRowRef = useRef(null);        // the shop_settings row as this browser last read or wrote it
+  const paymentSettingsRef = useRef(null);    // the payment_settings row as this browser last read or wrote it
+  const paymentMethodsRef = useRef([]);       // Rev3.4.3: the payment_methods rows as last read or written
+  const settingsConflictsRef = useRef({});    // Rev3.4.2: per field, how many changes by someone else became known
+  const galleryChangesRef = useRef(0);        // Rev3.4.4: how many gallery changes by someone else became known
+  const [shopSettingsQueue] = useState(createSerialQueue);
+  const [paymentSettingsQueue] = useState(createSerialQueue);
+  useEffect(() => { paymentSettingsRef.current = paymentSettings; }, [paymentSettings]);
+  useEffect(() => { paymentMethodsRef.current = Array.isArray(paymentMethods) ? paymentMethods : []; }, [paymentMethods]);
   const [paymentsList, setPaymentsList] = useState([]); // customer: own rows only; admin: all rows (RLS-scoped either way)
   // The in-progress payment attempt for the booking currently being created.
   // Kept minimal and localized to this flow — not a global store.
@@ -1116,10 +1198,37 @@ export default function App() {
   const [bookedSlots, setBookedSlots] = useState({}); // { "barberId-date": ["10:00", "11:00"] }
   const [blockedSlots, setBlockedSlots] = useState({}); // { "barberId-date": ["14:00", "15:00"] } - Admin blocked slots
   const [availableSlots] = useState(['03:00', '04:00', '05:00', '06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00']);
-  const [selectedBarberAvailability, setSelectedBarberAvailability] = useState([]);
+  // Stage A: the list of choosable slots is DERIVED (see selectedBarberAvailability below) from bookedSlots + blockedSlots, so a
+  // change to either one can never leave an old list on screen. availabilityStatus says whether the database answered for the
+  // selection now shown: { key, state: 'loading' | 'ready' | 'error' }. availabilityTick re-runs the quiet refresh / the Retry button.
+  const [availabilityStatus, setAvailabilityStatus] = useState({ key: '', state: 'loading' });
+  const [availabilityTick, setAvailabilityTick] = useState(0);
+  const availabilityLoadedKeyRef = useRef(null);
+  const availabilityLastOkRef = useRef(0);
+  const blockedRequestOrderRef = useRef(null);
+  if (!blockedRequestOrderRef.current) blockedRequestOrderRef.current = createRequestOrder();
   const [isLoadingAvailability, setIsLoadingAvailability] = useState(false);
   const [adminBlockSlotModal, setAdminBlockSlotModal] = useState(false);
   const [blockSlotForm, setBlockSlotForm] = useState({ barberId: '', date: '', time: '', reason: 'unavailable' });
+  // Rev2: a message about the blocked-slot list that must be seen on every administrator tab (uploadError only shows on one tab).
+  const [blockedSlotsNotice, setBlockedSlotsNotice] = useState('');
+  const blockedSlotsNoticeTimerRef = useRef(null);
+  const showBlockedSlotsNotice = (message) => {
+    setBlockedSlotsNotice(message);
+    clearTimeout(blockedSlotsNoticeTimerRef.current);
+    blockedSlotsNoticeTimerRef.current = setTimeout(() => setBlockedSlotsNotice(''), 12000);
+  };
+  // Stage A: re-read EVERY blocked slot from the database and make the state match it exactly (an empty answer clears the
+  // state). Used after an administrator blocks/unblocks, when the administrator panel opens, and by the quiet refresh while it
+  // is open. A failed or slow read changes nothing; an older answer can never overwrite a newer one (createRequestOrder).
+  const refreshBlockedSlots = useCallback(async () => {
+    const orderId = blockedRequestOrderRef.current.begin();
+    const res = await fetchAllBlockedSlots({ client: supabase, timeoutMs: AVAILABILITY_REQUEST_TIMEOUT_MS });
+    if (!res.ok) { console.error('Error refreshing blocked slots:', res.reason); return false; }
+    if (!blockedRequestOrderRef.current.accept(orderId)) return false;
+    setBlockedSlots(prev => (sameSlotMap(prev, res.grouped) ? prev : res.grouped));
+    return true;
+  }, []);
 
   // ===== TIME FORMAT SETTINGS =====
   // Flexible time format: '24hour', '12hour', or 'ethiopian'
@@ -1232,11 +1341,40 @@ export default function App() {
    */
   const ensureAnonymousSession = () => anonymousSessionsRef.current.ensure();
 
+  // Rev3 (O-2): applies a services + team answer to the booking catalogue. An older answer never overwrites a newer one; a
+  // failed or malformed answer never falls back to the samples (a catalogue already read from the database is kept).
+  const applyCatalogAnswer = (orderId, servicesRes, teamRes) => {
+    if (!catalogOrderRef.current.isLatest(orderId)) return;
+    const read = readCatalog(servicesRes, teamRes);
+    if (read.ok) {
+      setBookingCatalog({ status: CATALOG_STATUS.READY, services: read.services, team: read.team });
+    } else {
+      console.error('Booking catalogue not applied:', read.reason);
+      setBookingCatalog(prev => (prev.status === CATALOG_STATUS.READY ? prev : { status: CATALOG_STATUS.ERROR, services: [], team: [] }));
+    }
+  };
+  // Rev3 (O-2): Retry for the booking catalogue (services and team are public-readable).
+  const loadBookingCatalog = async () => {
+    const orderId = catalogOrderRef.current.begin();
+    setBookingCatalog(prev => (prev.status === CATALOG_STATUS.READY ? prev : { status: CATALOG_STATUS.LOADING, services: [], team: [] }));
+    try {
+      const [servicesRes, teamRes] = await Promise.all([
+        supabase.from('services').select('*').order('display_order'),
+        supabase.from('team').select('*').order('display_order'),
+      ]);
+      applyCatalogAnswer(orderId, servicesRes, teamRes);
+    } catch (err) {
+      applyCatalogAnswer(orderId, { error: err }, { error: err });
+    }
+  };
+
   // ─── SUPABASE: load shop settings, services, team ─────────────────────────
   useEffect(() => {
     if (!user) return;
+    const catalogOrderId = catalogOrderRef.current.begin();   // Rev3 (O-2)
     (async () => {
       try {
+        const blockedOrderId = blockedRequestOrderRef.current.begin();   // numbered BEFORE the request is sent (see createRequestOrder)
         const [settingsRes, servicesRes, teamRes, blockedRes, paymentMethodsRes, paymentSettingsRes] = await Promise.all([
           supabase.from('shop_settings').select('*').eq('id', 1).maybeSingle(),
           supabase.from('services').select('*').order('display_order'),
@@ -1249,6 +1387,10 @@ export default function App() {
           supabase.from('payment_methods').select('*').order('display_order'),
           supabase.from('payment_settings').select('*').eq('id', 1).maybeSingle(),
         ]);
+        applyCatalogAnswer(catalogOrderId, servicesRes, teamRes);   // Rev3 (O-2): the booking catalogue (public sections below unchanged)
+        setSettingsLoad(prev => nextLoadState(prev, settingsRes));                 // Rev3.4
+        setPaymentSettingsLoad(prev => nextLoadState(prev, paymentSettingsRes));   // Rev3.4
+        if (!settingsRes.error) settingsRowRef.current = settingsRes.data || null;   // Rev3.4.1
 
         if (settingsRes.data) {
           const s = settingsRes.data;
@@ -1283,14 +1425,13 @@ export default function App() {
           }));
         }
 
-        if (blockedRes.data?.length) {
-          const grouped = {};
-          blockedRes.data.forEach(row => {
-            const key = `${row.barber_id}-${row.blocked_date}`;
-            if (!grouped[key]) grouped[key] = [];
-            grouped[key].push(row.time_slot);
-          });
-          setBlockedSlots(grouped);
+        // Stage A: the database answer REPLACES the blocked-slot state — an empty list clears it (it used to be ignored, so a
+        // slot that had been unblocked stayed blocked on screen). A failed read keeps what is held (never read as "none").
+        // Rev2: every record must be well-formed; one malformed record means the whole answer is refused and nothing changes.
+        const blockedParsed = blockedRes && !blockedRes.error ? parseBlockedRows(blockedRes.data) : { ok: false, reason: 'no usable answer' };
+        if (!blockedParsed.ok) console.error('Blocked slots not applied:', blockedParsed.reason);
+        else if (blockedRequestOrderRef.current.accept(blockedOrderId)) {
+          setBlockedSlots(prev => (sameSlotMap(prev, blockedParsed.grouped) ? prev : blockedParsed.grouped));
         }
 
         if (paymentMethodsRes.data) {
@@ -1305,9 +1446,20 @@ export default function App() {
       } catch (err) {
         console.error('Supabase load error:', err);
         setDbStatus('offline');
+        setSettingsLoad(prev => nextLoadState(prev, null));          // Rev3.4
+        setPaymentSettingsLoad(prev => nextLoadState(prev, null));   // Rev3.4
+        applyCatalogAnswer(catalogOrderId, { error: err }, { error: err });   // Rev3 (O-2)
       }
     })();
   }, [user]);
+
+  // Rev3 (O-2): a booking catalogue that has not arrived while the booking window is open is shown as failed after
+  // CATALOG_REQUEST_TIMEOUT_MS (with Retry) instead of waiting forever. A late answer still applies.
+  useEffect(() => {
+    if (!isBookingModalOpen || bookingCatalog.status !== CATALOG_STATUS.LOADING) return;
+    const id = setTimeout(() => setBookingCatalog(prev => (prev.status === CATALOG_STATUS.LOADING ? { status: CATALOG_STATUS.ERROR, services: [], team: [] } : prev)), CATALOG_REQUEST_TIMEOUT_MS);
+    return () => clearTimeout(id);
+  }, [isBookingModalOpen, bookingCatalog.status]);
 
   // ─── SUPABASE: load bookings (+ realtime updates) ─────────────────────────
   useEffect(() => {
@@ -1386,8 +1538,9 @@ export default function App() {
         if (data) setPaymentMethods(data);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'payment_settings' }, async () => {
-        const { data } = await supabase.from('payment_settings').select('*').eq('id', 1).maybeSingle();
-        if (data) setPaymentSettings(data);
+        const res = await supabase.from('payment_settings').select('*').eq('id', 1).maybeSingle();
+        if (res.data) setPaymentSettings(res.data);
+        setPaymentSettingsLoad(prev => nextLoadState(prev, res));   // Rev3.4 / Rev3.4.1
       })
       .subscribe();
 
@@ -1710,6 +1863,22 @@ export default function App() {
     return availableSlots.filter(slot => slot >= open && slot <= close);
   }, [availableSlots, shopHoursForSelectedDate]);
 
+  // Stage A: the slots the customer may choose for the selection on screen — derived, never stored. Empty until the database
+  // has answered for THIS barber/date/booking (availabilityStatus), so an old list can never be shown for another selection.
+  const availabilitySelectionKey = `${formData.barberId}|${formData.date}|${formData.id ?? ''}`;
+  const selectedBarberAvailability = useMemo(() => {
+    if (availabilityStatus.key !== availabilitySelectionKey || availabilityStatus.state !== 'ready') return [];
+    return computeAvailableSlots({
+      slots: workingHourSlots, barberId: formData.barberId, date: formData.date,
+      teamIds: bookingCatalog.team.map(b => b.id), booked: bookedSlots, blocked: blockedSlots,
+    });
+  }, [availabilityStatus, availabilitySelectionKey, workingHourSlots, formData.barberId, formData.date, bookingCatalog.team, bookedSlots, blockedSlots]);
+  // Rev2: the date/time step may continue only with a time the database confirmed for THIS selection and that is still free.
+  // Not verified (loading / error / another selection) or no longer available -> no progression, and the customer is told why.
+  const selectionVerified = availabilityStatus.key === availabilitySelectionKey && availabilityStatus.state === 'ready';
+  const isSelectedTimeChoosable = !!formData.time && selectionVerified && selectedBarberAvailability.includes(formData.time);
+  const isSelectedTimeLost = !!formData.time && selectionVerified && !isLoadingAvailability && !selectedBarberAvailability.includes(formData.time);
+
   // Check if a specific time slot is available for a barber
   const isTimeSlotAvailable = (barberId, date, time) => {
     const bookedTimes = getBookedTimesForBarber(barberId, date);
@@ -1736,7 +1905,7 @@ export default function App() {
   // does for a specifically-chosen barber. Returns null if no real barber is
   // actually free (a genuine conflict, handled the same way as any other).
   const resolveAnyBarber = async (date, time, excludeBookingId) => {
-    const realBarbers = content.team;
+    const realBarbers = bookingCatalog.team;   // Rev3 (O-2): database barbers only
     if (!realBarbers.length) return null;
 
     const { data, error } = await supabase
@@ -1757,130 +1926,96 @@ export default function App() {
     return realBarbers.find(b => !bookedBarberIds.has(b.id) && !blockedBarberIds.has(b.id)) || null;
   };
 
-  // ─── ONE APPOINTMENT PER CUSTOMER PER DAY ─────────────────────────────────
-  // A customer (identified by phone number) may only hold one active
-  // appointment per calendar day; they reschedule the existing one instead
-  // of creating a second. "Active" reuses the same definition already used
-  // for the My Appointments reschedule/cancel buttons — not cancelled and
-  // not completed. excludeId lets a reschedule-in-progress ignore the very
-  // booking it's updating. Client-side pre-check against bookingsList
-  // (already loaded + kept in sync via the bookings realtime subscription)
-  // for instant feedback; handleBookingSubmit re-verifies against Supabase
-  // directly right before inserting, since there's no DB constraint backing
-  // this rule.
-  const hasExistingBookingOnDate = (phone, date, excludeId) => {
-    return bookingsList.some(b =>
-      b.phone === phone &&
-      b.date === date &&
-      b.status !== 'cancelled' &&
-      b.status !== 'completed' &&
-      b.id !== excludeId
-    );
+  // ─── ONE APPOINTMENT PER CUSTOMER PER DAY (Rev3, finding F-1) ─────────────
+  // Defined exactly like the database (lib/dayRule.js): only a CONFIRMED appointment, or a pending_payment hold that is
+  // still live by the DATABASE clock, occupies a day. payment_rejected, expired, cancelled, completed and lapsed holds do
+  // not, so after a rejection or an expiry the customer can book that day again. The customer is the signed-in identity
+  // (customer_id, the key of row-level security and of the server rule), never the unverified phone number. This instant
+  // check looks at the bookings on screen (confirmed only); handleBookingSubmit then asks the database
+  // (findActiveBookingOnDay) before anything is written, and the server's own refusal is recognised (isDayRuleRefusal).
+  // excludeId = the booking being rescheduled, which never blocks its own day.
+  const hasExistingBookingOnDate = (date, excludeId) => {
+    const customerId = user ? user.id : null;
+    return bookingsList.some(b => blocksDayLocally(b, { customerId, date, excludeId }));
   };
 
-  // Load availability data from database (real-time sync)
+  // Load availability data from the database and keep it fresh while the booking screen is open.
+  // Stage A: one picture per selection = booked rows + blocked rows, fetched together (lib/availabilitySync.js). Both stores are
+  // REPLACED for the selected scope (an empty answer clears stale entries), for a specific barber AND for Any Available Barber.
+  // A failed / malformed / thrown / timed-out request never becomes "everything is free" and never leaves the previous
+  // selection's list on screen. availabilityTick (quiet refresh timer, window focus, Retry) re-runs it without changing the selection.
   useEffect(() => {
-    if (!formData.barberId || !formData.date || !isBookingModalOpen) return;
-
-    setIsLoadingAvailability(true);
+    if (!formData.barberId || !formData.date || !isBookingModalOpen) {
+      availabilityLoadedKeyRef.current = null;
+      setIsLoadingAvailability(false);
+      return;
+    }
+    const selectionKey = `${formData.barberId}|${formData.date}|${formData.id ?? ''}`;
+    // Already showing this selection: refresh quietly (no spinner, no flicker). Otherwise show the loading state.
+    const quiet = availabilityLoadedKeyRef.current === selectionKey;
+    if (!quiet) {
+      setIsLoadingAvailability(true);
+      setAvailabilityStatus({ key: selectionKey, state: 'loading' });
+    }
     let cancelled = false;
     const timeoutId = setTimeout(async () => {
-      if (formData.barberId === 'any') {
-        // "any" is not a real barber_id — querying booking_availability for
-        // it directly would be meaningless (nothing is ever actually booked
-        // under that value). Instead, one batched query across every real
-        // barber for this date, then a slot counts as available for "Any
-        // Barber" if at least one real barber is free for it — unavailable
-        // only when every real barber is booked or blocked for it.
-        const realBarbers = content.team;
-        const realBarberIds = realBarbers.map(b => b.id);
-
-        const { data, error } = realBarberIds.length
-          ? await supabase
-              .from('booking_availability')
-              .select('id, barber_id, time_slot')
-              .in('barber_id', realBarberIds)
-              .eq('booking_date', formData.date)
-          : { data: [], error: null };
-
-        if (cancelled) return;
-
-        if (error) {
-          console.error('Error loading availability:', error);
-          setIsLoadingAvailability(false);
-          return;
-        }
-
-        const rows = (data || []).filter(row => row.id !== formData.id);
-
-        // Same bookedSlots shape as the single-barber path below, populated
-        // per real barber from this one query — keeps the existing
-        // getBookedTimesForBarber/checkBookingConflict data consistent for
-        // any code that looks up a specific real barber's own key, at no
-        // extra query cost.
-        setBookedSlots(prev => {
-          const next = { ...prev };
-          realBarberIds.forEach(id => {
-            const key = `${id}-${formData.date}`;
-            next[key] = rows.filter(row => row.barber_id === id).map(row => row.time_slot);
-          });
-          return next;
-        });
-
-        const available = workingHourSlots.filter(slot => {
-          const blockedForSlot = realBarberIds.filter(id =>
-            getBlockedTimesForBarber(id, formData.date).includes(slot)
-          );
-          const bookedForSlot = new Set(
-            rows.filter(row => row.time_slot === slot).map(row => row.barber_id)
-          );
-          return realBarberIds.some(id => !bookedForSlot.has(id) && !blockedForSlot.includes(id));
-        });
-        setSelectedBarberAvailability(available);
-        setIsLoadingAvailability(false);
-        return;
-      }
-
-      // Get booked times for selected barber and date directly from
-      // booking_availability (source of truth), excluding the booking
-      // currently being rescheduled (if any) — same exclusion the old
-      // bookingsList-derived version applied.
-      const { data, error } = await supabase
-        .from('booking_availability')
-        .select('id, time_slot')
-        .eq('barber_id', formData.barberId)
-        .eq('booking_date', formData.date);
-
+      const orderId = blockedRequestOrderRef.current.begin();
+      const result = await fetchAvailabilitySnapshot({
+        client: supabase,
+        barberId: formData.barberId,
+        date: formData.date,
+        teamIds: bookingCatalog.team.map(b => b.id),
+        excludeBookingId: formData.id,        // the booking being rescheduled never blocks its own slot
+        timeoutMs: AVAILABILITY_REQUEST_TIMEOUT_MS,
+      });
       if (cancelled) return;
 
-      if (error) {
-        console.error('Error loading availability:', error);
+      if (!result.ok) {
+        console.error('Error loading availability:', result.reason);
+        // A quiet refresh may fail for a while: the picture confirmed moments ago stays. After that, or when nothing was ever
+        // confirmed for this selection, the grid is withdrawn and the customer is told (with Retry).
+        if (quiet && Date.now() - availabilityLastOkRef.current <= AVAILABILITY_STALE_AFTER_MS) return;
+        availabilityLoadedKeyRef.current = null;
+        setAvailabilityStatus({ key: selectionKey, state: 'error' });
         setIsLoadingAvailability(false);
         return;
       }
 
-      const booked = (data || [])
-        .filter(row => row.id !== formData.id)
-        .map(row => row.time_slot);
-
-      // Build booked slots map (functional update — avoids a stale
-      // closure over `bookedSlots` if another update lands concurrently)
-      const key = `${formData.barberId}-${formData.date}`;
-      setBookedSlots(prev => ({ ...prev, [key]: booked }));
-
-      // Get available slots — start from the shop's working-hour slots for
-      // this date (not the raw master list) so booked/blocked filtering
-      // never surfaces a time outside opening hours as "available".
-      const blockedTimesForSlot = getBlockedTimesForBarber(formData.barberId, formData.date);
-      const available = workingHourSlots.filter(
-        slot => !booked.includes(slot) && !blockedTimesForSlot.includes(slot)
-      );
-      setSelectedBarberAvailability(available);
+      setBookedSlots(prev => replaceSlotScope(prev, result.scopeKeys, result.booked));
+      if (blockedRequestOrderRef.current.accept(orderId)) {
+        setBlockedSlots(prev => replaceSlotScope(prev, result.scopeKeys, result.blocked));
+      }
+      availabilityLastOkRef.current = Date.now();
+      availabilityLoadedKeyRef.current = selectionKey;
+      setAvailabilityStatus({ key: selectionKey, state: 'ready' });
       setIsLoadingAvailability(false);
-    }, 300); // Small delay for visual feedback
+    }, quiet ? 0 : 300); // Small delay for visual feedback when the selection changed
 
     return () => { cancelled = true; clearTimeout(timeoutId); };
-  }, [formData.barberId, formData.date, isBookingModalOpen, workingHourSlots, content.team]);
+  }, [formData.barberId, formData.date, formData.id, isBookingModalOpen, bookingCatalog.team, availabilityTick]);
+
+  // Stage A: other sessions (an administrator blocking/unblocking, another customer booking or cancelling) reach this browser
+  // only through the database — and Realtime does not publish these tables — so the open screens re-read it quietly on a timer
+  // and whenever the window regains focus or the tab becomes visible again. Nothing runs while no such screen is open.
+  useEffect(() => {
+    if (!user) return;
+    if (isAdminView) refreshBlockedSlots();            // opening the administrator panel shows the database, not an old copy
+    if (!isBookingModalOpen && !isAdminView) return;
+    const refresh = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (isBookingModalOpen) setAvailabilityTick(n => n + 1);
+      if (isAdminView) refreshBlockedSlots();
+    };
+    const onVisibility = () => { if (document.visibilityState === 'visible') refresh(); };
+    const intervalId = setInterval(refresh, AVAILABILITY_REFRESH_MS);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [user, isBookingModalOpen, isAdminView, refreshBlockedSlots]);
    useEffect(() => {
   AOS.init({
     duration: 800,
@@ -2098,14 +2233,14 @@ useEffect(() => {
       if (error) throw error;
 
       const key = `${blockSlotForm.barberId}-${blockSlotForm.date}`;
+      const blockedTime = blockSlotForm.time;
       setBlockedSlots(prev => {
-        const updated = { ...prev };
-        if (!updated[key]) updated[key] = [];
-        if (!updated[key].includes(blockSlotForm.time)) updated[key].push(blockSlotForm.time);
-        return updated;
+        const current = prev[key] || [];
+        return current.includes(blockedTime) ? prev : { ...prev, [key]: [...current, blockedTime] };
       });
       setBlockSlotForm({ barberId: '', date: '', time: '', reason: 'unavailable' });
       setAdminBlockSlotModal(false);
+      refreshBlockedSlots(); // Stage A: the database, not this browser's copy, decides what is blocked
     } catch (error) {
       console.error("Error blocking time slot:", error);
       setUploadError('Failed to block slot: ' + error.message);
@@ -2113,8 +2248,12 @@ useEffect(() => {
     }
   };
 
-  // Unblock a time slot
+  // Unblock a time slot. The delete's own acknowledgement is NOT proof (row-level security can acknowledge a delete that removed
+  // nothing): the table is read back and the database decides. Only a verified answer is reported as unblocked; a failed,
+  // timed-out or malformed read, or a row that is still there, puts the previously confirmed state back and says so.
   const handleUnblockTimeSlot = async (barberId, date, time) => {
+    const key = `${barberId}-${date}`;
+    setBlockedSlotsNotice('');
     try {
       const { error } = await supabase
         .from('blocked_slots')
@@ -2123,20 +2262,41 @@ useEffect(() => {
         .eq('blocked_date', date)
         .eq('time_slot', time);
       if (error) throw error;
-
-      const key = `${barberId}-${date}`;
-      setBlockedSlots(prev => {
-        const updated = { ...prev };
-        if (updated[key]) {
-          updated[key] = updated[key].filter(t => t !== time);
-          if (updated[key].length === 0) delete updated[key];
-        }
-        return updated;
-      });
     } catch (error) {
       console.error("Error unblocking time slot:", error);
       setUploadError('Failed to unblock slot: ' + error.message);
       setTimeout(() => setUploadError(''), 4000);
+      showBlockedSlotsNotice('Failed to unblock the slot: ' + error.message + ' It is still blocked.');
+      return;
+    }
+
+    // the click takes effect on screen at once ...
+    setBlockedSlots(prev => {
+      const updated = { ...prev };
+      if (updated[key]) {
+        updated[key] = updated[key].filter(t => t !== time);
+        if (updated[key].length === 0) delete updated[key];
+      }
+      return updated;
+    });
+    // ... but is only kept if the database confirms it
+    const orderId = blockedRequestOrderRef.current.begin();
+    const check = await verifySlotUnblocked({ client: supabase, barberId, date, time, timeoutMs: AVAILABILITY_REQUEST_TIMEOUT_MS });
+    if (check.status === 'unblocked') {
+      if (blockedRequestOrderRef.current.accept(orderId)) setBlockedSlots(prev => (sameSlotMap(prev, check.grouped) ? prev : check.grouped));
+      return;
+    }
+    if (check.status === 'still-blocked' && blockedRequestOrderRef.current.accept(orderId)) {
+      setBlockedSlots(check.grouped);               // what the database holds
+    } else {
+      setBlockedSlots(prev => { const cur = prev[key] || []; return cur.includes(time) ? prev : { ...prev, [key]: [...cur, time] }; });   // previous confirmed state
+    }
+    if (check.status === 'still-blocked') {
+      showBlockedSlotsNotice('The slot is still blocked: the database did not remove it. Nothing was changed.');
+    } else {
+      console.error('Could not verify the unblock:', check.reason);
+      showBlockedSlotsNotice('Could not confirm that the slot was unblocked, so it is shown as blocked until the list can be re-checked. Please check your connection and try again.');
+      refreshBlockedSlots();                         // best effort; the periodic refresh keeps trying while the panel is open
     }
   };
 
@@ -2172,12 +2332,18 @@ useEffect(() => {
 
   // Save time format preference to Supabase shop_settings
   const handleSaveTimeFormat = async () => {
+    if (settingsLoad !== SETTINGS_LOAD.LOADED) return;   // Rev3.4: never save before the stored value is known
     setTimeFormatLoading(true);
     try {
-      const { error } = await supabase
-        .from('shop_settings')
-        .upsert({ id: 1, time_format: previewTimeFormat, updated_at: new Date().toISOString() });
-      if (error) throw error;
+      await shopSettingsQueue(async () => {   // Rev3.4.3: in order; the existing row only, on its version token
+        const token = settingsRowRef.current && settingsRowRef.current.updated_at;
+        if (!isVersionToken(token)) throw new Error(settingsFailureStatus('no-version'));
+        const out = await conditionalUpdate('shop_settings', 1, token, { time_format: previewTimeFormat });
+        if (out.kind === 'saved') { rememberShopRow(out.row); return; }
+        if (out.kind === 'conflict') rememberShopRow(out.row);
+        if (out.kind === 'missing') setSettingsLoad(SETTINGS_LOAD.MISSING);
+        throw new Error(settingsFailureStatus(out.kind));
+      });
       setTimeFormatSetting(previewTimeFormat);
       setTimeFormatSaved(true);
       setTimeout(() => setTimeFormatSaved(false), 3000);
@@ -2418,33 +2584,131 @@ useEffect(() => {
     }
   };
 
-  const saveGeneralSettings = async (updates) => {
-    setSaveStatus('Saving changes...');
-    try {
-      const updatedContent = { ...content, ...updates };
-      setContent(updatedContent);
+  // Rev3.4.3 (O-P2 contract U1) / Rev3.4.4: a gallery change is queued as what the administrator did to ONE look (add, edit
+  // or delete), never as a whole gallery computed when the button was pressed. When its turn in the settings save queue
+  // comes, it is applied to the gallery as this browser then knows it (the stored row, including the saves queued before
+  // it) and written with ONE conditional update on that row's version token: no upsert, no updated_at, no automatic retry.
+  // A gallery change by someone else that became known after the button was pressed stops it (as queued settings edits,
+  // Rev3.4.2); the page shows what the server stored. An unsuccessful save is explained in the status badge and thrown to
+  // the caller, so the gallery form keeps the look. (A stored gallery that is not a list: the page's gallery is the base.)
+  const saveGalleryOperation = (op) => {
+    const seen = galleryChangesRef.current;
+    const shown = Array.isArray(content.recentLooks) ? content.recentLooks : [];
+    return shopSettingsQueue(async () => {
+      setSaveStatus('Saving changes...');
+      const fail = (status) => { setSaveStatus(status); setTimeout(() => setSaveStatus(''), 8000); throw new Error(status); };
+      const current = settingsRowRef.current;
+      if (settingsLoad !== SETTINGS_LOAD.LOADED || !current) return fail(settingsLoad === SETTINGS_LOAD.MISSING ? SETTINGS_ROW_MISSING_STATUS : SETTINGS_NOT_LOADED_STATUS);
+      if (galleryChangesRef.current !== seen) return fail(GALLERY_CHANGED_STATUS);
+      const token = current.updated_at;
+      if (!isVersionToken(token)) return fail(settingsFailureStatus('no-version'));
+      const step = applyGalleryOperation(Array.isArray(current.recent_looks) ? current.recent_looks : shown, op);
+      if (step.error) return fail(galleryFailureStatus(step.error));
+      if (step.unchanged) { setSaveStatus('Saved successfully!'); setTimeout(() => setSaveStatus(''), 3000); return; }
+      const out = await conditionalUpdate('shop_settings', 1, token, { recent_looks: step.looks });
+      if (out.kind === 'saved') { rememberShopRow(out.row, 'recent_looks'); setSaveStatus('Saved successfully!'); setTimeout(() => setSaveStatus(''), 3000); return; }
+      if (out.kind === 'conflict') { rememberShopRow(out.row); return fail(GALLERY_CHANGED_STATUS); }
+      if (out.kind === 'missing') setSettingsLoad(SETTINGS_LOAD.MISSING);
+      console.error('Save error:', out.kind);
+      return fail(settingsFailureStatus(out.kind));
+    });
+  };
 
-      // Map camelCase app content → snake_case DB columns
-      const dbPayload = { id: 1, updated_at: new Date().toISOString() };
-      if (updates.shopName !== undefined) dbPayload.shop_name = updates.shopName;
-      if (updates.hero !== undefined) dbPayload.hero = updatedContent.hero;
-      if (updates.about !== undefined) dbPayload.about = updatedContent.about;
-      if (updates.contact !== undefined) dbPayload.contact = updatedContent.contact;
-      if (updates.reviews !== undefined) dbPayload.reviews = updatedContent.reviews;
-      if (updates.recentLooks !== undefined) dbPayload.recent_looks = updatedContent.recentLooks;
-
-      if (Object.keys(dbPayload).length > 2) {
-        const { error } = await supabase.from('shop_settings').upsert(dbPayload);
-        if (error) throw error;
-      }
-
-      setSaveStatus('Saved successfully!');
-      setTimeout(() => setSaveStatus(''), 3000);
-    } catch (err) {
-      setSaveStatus('Error saving modifications.');
-      setTimeout(() => setSaveStatus(''), 3000);
-      console.error('Save error:', err);
+  // Rev3.4.3 (O-P2 interface contract §3–§4): ONE conditional update of an existing row, and what its answer means.
+  // UPDATE <table> SET <patch> WHERE id = <id> AND updated_at = <token> RETURNING *; the token is the exact string the
+  // server returned. No updated_at is sent, nothing is ever inserted, and a write that changed no row is never retried
+  // with a new token here: it is explained (sign-in expired, record missing, changed by someone else, not permitted),
+  // and a lost answer (network failure or timeout) is checked by reading the row again.
+  // Rev3.4.4: the timeout is this page's own timer, so an answer that did not come in time is known as such: the database
+  // may still apply such a write after an immediate re-read, so its outcome stays unknown (never "not saved").
+  const timedRequest = async (request) => {
+    if (typeof request.abortSignal !== 'function' || typeof AbortController === 'undefined') return request;
+    const controller = new AbortController(); let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, SETTINGS_REQUEST_TIMEOUT_MS);
+    try { const res = await request.abortSignal(controller.signal); return timedOut ? { ...res, timedOut } : res; }
+    catch (err) { return { data: null, error: { message: String((err && err.message) || err) }, status: 0, timedOut }; }
+    finally { clearTimeout(timer); }
+  };
+  const settle = async (request) => { try { return await timedRequest(request); } catch (err) { return { data: null, error: { message: String((err && err.message) || err) }, status: 0 }; } };
+  const readSettingsRow = (table, id) => settle(supabase.from(table).select('*').eq('id', id).maybeSingle());
+  const conditionalUpdate = async (table, id, token, patch) => {
+    const res = await settle(supabase.from(table).update(patch).eq('id', id).eq('updated_at', token).select());
+    const kind = classifyWriteResult(res, table);
+    if (kind === 'saved') return { kind, row: res.data[0] };
+    if (kind === 'too-many' || kind === 'failed' || kind === 'permission' || kind === 'session') return { kind };
+    if (kind === 'unknown') {
+      const again = await readSettingsRow(table, id);
+      return { kind: interpretUnknownOutcome({ row: again.data, readError: again.error, sentToken: token, patch, timedOut: !!res.timedOut }), row: again.data };
     }
+    let session = null;
+    try { ({ data: { session } } = await supabase.auth.getSession()); } catch { session = null; }
+    if (!session || (session.user && session.user.is_anonymous)) return { kind: 'session' };
+    if (kind === 'session-or-permission') return { kind: 'permission' };
+    const again = await readSettingsRow(table, id);
+    return { kind: interpretZeroRows({ row: again.data, readError: again.error, sentToken: token }), row: again.data };
+  };
+
+  // Rev3.4.3: adopt a shop_settings row the server returned (all columns; its updated_at is the new token). Every settings
+  // field that someone else changed stops edits of it that were queued before now (Rev3.4.2); ownField is our own change.
+  const rememberShopRow = (row, ownField = null) => {
+    if (!row) return;
+    if (ownField !== 'recent_looks' && settingsRowRef.current && 'recent_looks' in row && !sameStoredValue(settingsRowRef.current.recent_looks, row.recent_looks)) galleryChangesRef.current += 1;   // Rev3.4.4
+    for (const column of SETTINGS_COLUMNS) {
+      if (!(column in row)) continue;
+      for (const f of changedSettingsFields(column, settingsRowRef.current, row)) if (f !== ownField) settingsConflictsRef.current[f] = (settingsConflictsRef.current[f] || 0) + 1;
+    }
+    settingsRowRef.current = { ...(settingsRowRef.current || {}), ...row };
+    setContent(prev => {
+      let next = prev;
+      for (const column of SETTINGS_COLUMNS) {
+        if (!(column in row) || (column === 'shop_name' && typeof row.shop_name !== 'string')) continue;
+        next = applySettingsPatch(next, settingsGroupFor(column), { [column]: row[column] });
+      }
+      return Array.isArray(row.recent_looks) ? { ...next, recentLooks: row.recent_looks } : next;
+    });
+  };
+
+  // Rev3.4 – Rev3.4.3: saves ONE changed settings field. Refused until the settings have loaded. Saves run one at a time,
+  // in the order the fields were left. Each save reads the row, changes only this field's key in its column, and writes
+  // it with ONE conditional update on the token just read. A change made elsewhere to THIS field since this browser last
+  // saw it is never overwritten; nor (Rev3.4.2) by an edit of the field that was queued before that change became known.
+  // Only a new action (leaving the field again) saves the text then. Every unsuccessful outcome keeps the text.
+  // Returns true when saved (or already stored), false when nothing was saved.
+  const saveSettingsField = (group, key, value) => {
+    if (settingsLoad !== SETTINGS_LOAD.LOADED) {
+      setSaveStatus(SETTINGS_NOT_LOADED_STATUS);
+      setTimeout(() => setSaveStatus(''), 3000);
+      return Promise.resolve(false);
+    }
+    const field = `${group}.${key}`;
+    const conflictsSeen = settingsConflictsRef.current[field] || 0;   // Rev3.4.2: as known when the administrator left the field
+    const finish = (ok, status) => { setSaveStatus(status); setTimeout(() => setSaveStatus(''), ok ? 3000 : 8000); return ok; };
+    return shopSettingsQueue(async () => {
+      setSaveStatus('Saving changes...');
+      try {
+        settingsColumnFor(group);   // refuses an unknown group before anything is read or written
+        const { data: fresh, error } = await readSettingsRow('shop_settings', 1);
+        if (error) throw error;
+        if (!fresh) { setSettingsLoad(SETTINGS_LOAD.MISSING); return finish(false, SETTINGS_ROW_MISSING_STATUS); }
+        if (!isVersionToken(fresh.updated_at)) return finish(false, settingsFailureStatus('no-version'));
+        if ((settingsConflictsRef.current[field] || 0) !== conflictsSeen) { rememberShopRow(fresh); return finish(false, settingsConflictStatus(settingsKeyValue(fresh, group, key))); }   // Rev3.4.2
+        const decision = decideSettingsWrite(group, key, value, fresh, settingsRowRef.current);
+        if (decision.action === 'conflict') { rememberShopRow(fresh); return finish(false, settingsConflictStatus(settingsKeyValue(fresh, group, key))); }
+        if (decision.action === 'unchanged') { rememberShopRow(fresh, field); return finish(true, 'Saved successfully!'); }
+        const out = await conditionalUpdate('shop_settings', 1, fresh.updated_at, decision.patch);
+        if (out.kind === 'saved') { rememberShopRow(out.row, field); return finish(true, 'Saved successfully!'); }
+        if (out.kind === 'conflict') {
+          const before = settingsKeyValue(fresh, group, key); const now = settingsKeyValue(out.row, group, key);
+          rememberShopRow(out.row);
+          return finish(false, sameStoredValue(before, now) ? SETTINGS_ROW_CHANGED_STATUS : settingsConflictStatus(now));
+        }
+        if (out.kind === 'missing') setSettingsLoad(SETTINGS_LOAD.MISSING);
+        return finish(false, settingsFailureStatus(out.kind));
+      } catch (err) {
+        console.error('Save error:', err);
+        return finish(false, 'Error saving modifications.');
+      }
+    });
   };
 
   const handleDeleteBarber = async (id) => {
@@ -2625,7 +2889,7 @@ useEffect(() => {
           // Optimize image for web
           if (file.size < 850000) {
             // Small enough, use as-is
-            saveGeneralSettings({ about: { ...content.about, customImage: event.target.result } });
+            saveSettingsField('about', 'customImage', event.target.result);   // Rev3.4
             setUploadError('');
             return;
           }
@@ -2657,7 +2921,7 @@ useEffect(() => {
           ctx.drawImage(img, 0, 0, width, height);
           
           const compressedBase64 = canvas.toDataURL('image/jpeg', 0.93);
-          saveGeneralSettings({ about: { ...content.about, customImage: compressedBase64 } });
+          saveSettingsField('about', 'customImage', compressedBase64);   // Rev3.4
           setUploadError('');
         };
         img.onerror = () => {
@@ -2669,32 +2933,38 @@ useEffect(() => {
     }
   };
 
+  // Rev3.4.4: the id of a NEW look is chosen once per open form, so pressing Save again (or after a failed save) never
+  // adds a second copy; lookFormRef is the look the open form is for (a finished save never closes another look's form).
+  const newLookIdRef = useRef(null);
+  const lookFormRef = useRef(null);
+  useEffect(() => {
+    if (!editingLook || editingLook.id) newLookIdRef.current = null;
+    else if (!newLookIdRef.current) newLookIdRef.current = 'look_' + Date.now();
+    lookFormRef.current = editingLook ? (editingLook.id || newLookIdRef.current) : null;
+  }, [editingLook]);
+
   const handleSaveLook = async (lookData) => {
     if (!lookData.img) {
       setUploadError('Please provide an image');
       return;
     }
-    let updatedLooks = content.recentLooks ? [...content.recentLooks] : [];
-    
-    if (!lookData.id && updatedLooks.length >= 10) {
+    const isNew = !lookData.id;
+    if (isNew && (content.recentLooks || []).length >= 10) {
       setUploadError('Maximum limit of 10 haircut images reached. Delete an existing look first.');
       return;
     }
-
-    if (lookData.id) {
-      updatedLooks = updatedLooks.map(l => l.id === lookData.id ? lookData : l);
-    } else {
-      const newLook = { ...lookData, id: 'look_' + Date.now() };
-      updatedLooks.push(newLook);
-    }
-    
+    const look = isNew ? { ...lookData, id: newLookIdRef.current || ('look_' + Date.now()) } : lookData;
+    const formIsThisLook = () => lookFormRef.current === look.id;
     try {
       setUploadError('Saving to cloud database...');
-      await saveGeneralSettings({ recentLooks: updatedLooks });
-      setEditingLook(null);
-      setPreviewImage(null);
-      setUploadError('');
+      await saveGalleryOperation({ type: isNew ? 'add' : 'edit', look });   // Rev3.4.4: the operation, applied in turn
+      if (formIsThisLook()) {
+        setEditingLook(null);
+        setPreviewImage(null);
+        setUploadError('');
+      }
     } catch (err) {
+      if (!formIsThisLook()) return;   // the status badge shows it; another look's form is left alone
       if (err.message && err.message.includes('exceeds')) {
         setUploadError('Document limit exceeded! Please use smaller images or an image URL.');
       } else {
@@ -2705,8 +2975,7 @@ useEffect(() => {
 
   const handleDeleteLook = async (id) => {
     try {
-      const updatedLooks = (content.recentLooks || []).filter(l => l.id !== id);
-      await saveGeneralSettings({ recentLooks: updatedLooks });
+      await saveGalleryOperation({ type: 'delete', id });   // Rev3.4.4: the operation, applied in turn
     } catch (error) {
       setUploadError('Failed to delete image. Please try again.');
       setTimeout(() => setUploadError(''), 3000);
@@ -2781,10 +3050,19 @@ useEffect(() => {
       return;
     }
 
+    // Rev3 (O-2): nothing is written unless the service and the barber are ones the database returned in this session.
+    const selectionCheck = checkSelection(bookingCatalog, formData);
+    if (!selectionCheck.ok) {
+      setSelectionNotice(t(selectionCheck.reason === 'not-ready' ? 'lbl_catalog_loading' : 'lbl_selection_outdated'));
+      setFormData(prev => ({ ...prev, ...(selectionCheck.reason !== 'barber' ? { serviceId: '' } : {}), ...(selectionCheck.reason !== 'service' ? { barberId: '' } : {}) }));
+      setStep(selectionCheck.reason === 'barber' ? 2 : 1);
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const selectedService = content.services.find(s => s.id === formData.serviceId);
-      const selectedBarber = content.team.find(b => b.id === formData.barberId);
+      const selectedService = bookingCatalog.services.find(s => s.id === formData.serviceId);
+      const selectedBarber = bookingCatalog.team.find(b => b.id === formData.barberId);
       const barberName = formData.barberId === 'any' ? t('lbl_any_available_barber') : (selectedBarber?.name || t('lbl_unknown_barber'));
 
       // ===== FAST CLIENT-SIDE PRE-CHECK (instant UX feedback) =====
@@ -2801,8 +3079,18 @@ useEffect(() => {
       // that already has a different active one would recreate the same
       // duplicate), so the booking currently being rescheduled (if any) is
       // the only one excluded from its own check.
-      if (hasExistingBookingOnDate(formData.phone, formData.date, formData.id || null)) {
-        setFormErrors({ time: t('lbl_duplicate_booking_error') });
+      // Stage A Rev6 (owner-approved exemption): a VERIFIED administrator's own bookings — the shop's walk-ins made through
+      // this website, customer_id = the administrator — are not limited to one per day; the server exempts them the same way
+      // (customer_id in admin_users). Everyone else, an administrator rescheduling someone else's booking included, is checked.
+      const dayRuleExempt = isDayRuleExempt({
+        isVerifiedAdmin: isOwnerVerified,
+        userId: user ? user.id : null,
+        rescheduling: !!formData.id,
+        bookingCustomerId: formData.id ? (bookingsList.find(b => String(b.id) === String(formData.id))?.customerId ?? null) : null,
+      });
+      const dayRuleMessage = t(formData.id ? 'lbl_duplicate_reschedule_error' : 'lbl_duplicate_booking_error');
+      if (!dayRuleExempt && hasExistingBookingOnDate(formData.date, formData.id || null)) {
+        setFormErrors({ time: dayRuleMessage });
         setStep(3);
         setIsSubmitting(false);
         return;
@@ -2818,20 +3106,15 @@ useEffect(() => {
       // against Supabase here too, right before writing, to narrow the
       // race window as much as possible. The booking being rescheduled (if
       // any) is excluded from its own check the same way as above.
-      {
-        const { data: existingForDay, error: existingErr } = await supabase
-          .from('bookings')
-          .select('id, status')
-          .eq('phone', formData.phone)
-          .eq('booking_date', formData.date);
-
-        if (existingErr) throw existingErr;
-
-        const hasActive = (existingForDay || []).some(
-          b => b.status !== 'cancelled' && b.status !== 'completed' && b.id !== formData.id
-        );
-        if (hasActive) {
-          setFormErrors({ time: t('lbl_duplicate_booking_error') });
+      // Rev3 (F-1): the database decides which of this customer's bookings on that day are active (confirmed, or a hold
+      // that is live by the database clock — the booking_availability view). An answer that cannot be read stops here.
+      // Stage A Rev6 now also enforces the rule on the server (the comment above predates it); this read is the early check.
+      // Skipped for the exempt case above (a verified administrator's own booking).
+      if (!dayRuleExempt) {
+        const day = await findActiveBookingOnDay(supabase, { customerId: user ? user.id : null, date: formData.date, excludeId: formData.id ?? null });
+        if (day.failed) throw new Error('The one-appointment-per-day check could not be completed.');
+        if (day.active) {
+          setFormErrors({ time: dayRuleMessage });
           setStep(3);
           setIsSubmitting(false);
           return;
@@ -2884,6 +3167,13 @@ useEffect(() => {
             setStep(3);
             return;
           }
+          // Rev3 (F-1) / Stage A Rev6: the server's one-appointment-per-day refusal (recognised by its machine-readable hint);
+          // nothing was changed and the existing appointment stays as it was
+          if (isDayRuleRefusal(error)) {
+            setFormErrors({ time: t('lbl_duplicate_reschedule_error') });
+            setStep(3);
+            return;
+          }
           throw error;
         }
 
@@ -2898,11 +3188,7 @@ useEffect(() => {
         setSavedPhone(formData.phone);
 
         setStep(5);
-        setTimeout(() => {
-          setIsBookingModalOpen(false);
-          setStep(1);
-          setFormData({ serviceId: '', barberId: '', date: '', time: '', name: '', phone: '', email: '' });
-        }, 5000);
+        bookingAutoCloseRef.current.schedule(5000, () => bookingStepRef.current === 5, closeFinishedBooking);   // Rev3.3
         return;
       }
 
@@ -3050,8 +3336,14 @@ useEffect(() => {
       let booking = pendingPayment;
 
       if (!booking) {
-        const selectedService = content.services.find(s => s.id === formData.serviceId);
-        const selectedBarber = content.team.find(b => b.id === formData.barberId);
+        // Rev3 (O-2): a reservation is created only for a service and barber the database returned in this session.
+        const selectionCheck = checkSelection(bookingCatalog, formData);
+        if (!selectionCheck.ok) {
+          setPaymentError(t(selectionCheck.reason === 'not-ready' ? 'lbl_catalog_loading' : 'lbl_selection_outdated'));
+          return;
+        }
+        const selectedService = bookingCatalog.services.find(s => s.id === formData.serviceId);
+        const selectedBarber = bookingCatalog.team.find(b => b.id === formData.barberId);
         let resolvedBarberId = formData.barberId;
         let resolvedBarberName = formData.barberId === 'any' ? t('lbl_any_available_barber') : (selectedBarber?.name || t('lbl_unknown_barber'));
 
@@ -3088,6 +3380,13 @@ useEffect(() => {
             setStep(3);
             return;
           }
+          // Rev3 (F-1) / Stage A Rev6: the server's one-appointment-per-day refusal (recognised by its machine-readable hint).
+          // Nothing was created and nothing is uploaded; the customer is told at the date & time step, in their language.
+          if (isDayRuleRefusal(error)) {
+            setFormErrors({ time: t('lbl_duplicate_booking_error') });
+            setStep(3);
+            return;
+          }
           throw error;
         }
 
@@ -3114,11 +3413,7 @@ useEffect(() => {
       setReceiptFile(null);
       setSelectedPaymentMethodId('');
       setStep('submitted');
-      setTimeout(() => {
-        setIsBookingModalOpen(false);
-        setStep(1);
-        setFormData({ serviceId: '', barberId: '', date: '', time: '', name: '', phone: '', email: '' });
-      }, 6000);
+      bookingAutoCloseRef.current.schedule(6000, () => bookingStepRef.current === 'submitted' && !receiptSubmitInFlightRef.current, closeFinishedBooking);   // Rev3.3
     } catch (err) {
       console.error('Payment submission error:', err);
       // booking/payment ids (if created) stay in `pendingPayment` state on
@@ -3140,7 +3435,7 @@ useEffect(() => {
   // A service or barber that was deleted is NOT replaced by a look-alike: the field stays empty and the customer
   // is told. Resuming a payment needs neither (the payment step only needs the booking and payment ids).
   const openStoredBooking = (booking, { forPayment = false } = {}) => {
-    const sel = resolveStoredSelection(booking, content.services, content.team);
+    const sel = resolveStoredSelection(booking, bookingCatalog.services, bookingCatalog.team);   // Rev3 (O-2): database rows only
     const notices = [];
     if (!forPayment && sel.serviceMissing) notices.push(t('lbl_stored_service_unavailable'));
     else if (!forPayment && sel.barberMissing) notices.push(t('lbl_stored_barber_unavailable'));
@@ -3174,6 +3469,9 @@ useEffect(() => {
   // at the date/time step so the customer can confirm the slot is still
   // what they want before it's re-contested.
   const handleStartNewPaymentAttempt = (booking) => {
+    // Rev3 (O-2): before the database catalogue is there the stored service/barber cannot be resolved (they would look
+    // "missing" and the wizard would offer samples): the window opens with the loading state and continues once ready.
+    if (!catalogReady) { setPendingStoredOpen({ kind: 'new-attempt', booking }); setSelectionNotice(''); setIsBookingModalOpen(true); return; }
     const sel = openStoredBooking(booking);
     receiptRetryRef.current = null;
     setFormData({
@@ -3195,6 +3493,7 @@ useEffect(() => {
 
   // Reschedule: same stable-id lookup; the wizard opens at the first step that still needs the customer.
   const handleOpenReschedule = (b) => {
+    if (!catalogReady) { setPendingStoredOpen({ kind: 'reschedule', booking: b }); setSelectionNotice(''); setIsBookingModalOpen(true); return; }   // Rev3 (O-2)
     const sel = openStoredBooking(b);
     setFormData({
       serviceId: sel.serviceId,
@@ -3210,6 +3509,16 @@ useEffect(() => {
     setIsBookingModalOpen(true);
   };
 
+  // Rev3 (O-2): a reschedule / new attempt asked for before the catalogue arrived opens as soon as it is ready.
+  const storedOpenersRef = useRef(null);
+  storedOpenersRef.current = { reschedule: handleOpenReschedule, newAttempt: handleStartNewPaymentAttempt };
+  useEffect(() => {
+    if (!catalogReady || !pendingStoredOpen) return;
+    const { kind, booking } = pendingStoredOpen;
+    setPendingStoredOpen(null);
+    if (kind === 'reschedule') storedOpenersRef.current.reschedule(booking); else storedOpenersRef.current.newAttempt(booking);
+  }, [catalogReady, pendingStoredOpen]);
+
   // Closing the modal mid-payment-attempt deliberately drops the local
   // pendingPayment/receipt state rather than leaving it lying around — if
   // the customer comes back, the per-row "Complete Payment" action in My
@@ -3219,6 +3528,7 @@ useEffect(() => {
     if (isSubmitting) return;
     receiptRetryRef.current = null;
     setSelectionNotice('');
+    setPendingStoredOpen(null);   // Rev3 (O-2)
     setIsBookingModalOpen(false);
     setPendingPayment(null);
     setReceiptFile(null);
@@ -3261,6 +3571,10 @@ useEffect(() => {
       setBookingsList(prev => prev.map(updater));
     } catch (err) {
       console.error("Dashboard change error:", err);
+      // Stage A Rev6: re-opening or confirming a booking whose customer already has another active appointment that day is
+      // refused by the server (nothing changed; the list keeps the old status). The generic message below is only shown on the
+      // Settings tab, so this refusal is shown where the administrator is, with the server's own explanation.
+      if (isDayRuleRefusal(err)) showBlockedSlotsNotice(String(err.message || t('lbl_duplicate_booking_error')));
       setUploadError('Failed to update booking status: ' + err.message);
       setTimeout(() => setUploadError(''), 4000);
     }
@@ -3451,41 +3765,93 @@ useEffect(() => {
   // dedicated payment_settings/payment_methods tables rather than
   // shop_settings — matches the Phase 2 design (kept separate on purpose,
   // not merged in here).
+  // Rev3.4: returns true (saved, or nothing to save), 'revert' (entry refused: the field shows the stored value again)
+  // or false (not saved: the field keeps the administrator's text).
   const savePaymentSettings = async (updates) => {
+    if (paymentSettingsLoad !== SETTINGS_LOAD.LOADED) {
+      setPaymentSettingsSaveStatus('error');
+      setTimeout(() => setPaymentSettingsSaveStatus(''), 3000);
+      return false;
+    }
     if ('booking_amount' in updates) {
-      const n = Number(updates.booking_amount);
-      if (!Number.isFinite(n) || n < 0) {
+      const parsed = parseBookingAmount(updates.booking_amount);   // Rev3.4: an empty entry is refused, never saved as 0
+      if (!parsed.ok) {
         setPaymentSettingsSaveStatus('error');
         setTimeout(() => setPaymentSettingsSaveStatus(''), 3000);
-        return; // never silently coerce an invalid amount to 0 — just refuse the write
+        return 'revert'; // never silently coerce an invalid amount to 0 — just refuse the write
       }
-      updates = { ...updates, booking_amount: n };
+      updates = { ...updates, booking_amount: parsed.value };
     }
-    try {
-      const { error } = await supabase.from('payment_settings').update(updates).eq('id', 1);
-      if (error) throw error;
-      setPaymentSettings(prev => ({ ...prev, ...updates }));
-      setPaymentSettingsSaveStatus('saved');
-    } catch (err) {
-      console.error('Error saving payment settings:', err);
-      setPaymentSettingsSaveStatus('error');
-    } finally {
-      setTimeout(() => setPaymentSettingsSaveStatus(''), 3000);
-    }
+    const fields = Object.keys(updates).map(c => `payment_settings.${c}`);
+    const seen = fields.map(f => settingsConflictsRef.current[f] || 0);   // Rev3.4.3: as known when the field was left
+    const fail = (status) => { setPaymentSettingsSaveStatus(status); setTimeout(() => setPaymentSettingsSaveStatus(''), 8000); return false; };
+    const adopt = (row, countChanges) => {   // the server's row (all columns; its updated_at is the new token)
+      if (countChanges) for (const c of changedRowColumns(paymentSettingsRef.current, row)) settingsConflictsRef.current[`payment_settings.${c}`] = (settingsConflictsRef.current[`payment_settings.${c}`] || 0) + 1;
+      paymentSettingsRef.current = row;
+      setPaymentSettings(row);
+    };
+    // Rev3.4.1: one save at a time, in order (an older save can never land after a newer one)
+    return paymentSettingsQueue(async () => {
+      const current = paymentSettingsRef.current;
+      const col = Object.keys(updates)[0];
+      if (fields.some((f, i) => (settingsConflictsRef.current[f] || 0) !== seen[i])) return fail(settingsConflictStatus(current && current[col]));
+      if (current && Object.keys(updates).every(k => sameSettingValue(current[k], updates[k]))) return true;   // Rev3.4: nothing changed
+      if (!current || !isVersionToken(current.updated_at)) return fail(settingsFailureStatus('no-version'));
+      try {
+        const out = await conditionalUpdate('payment_settings', 1, current.updated_at, updates);
+        if (out.kind === 'saved') { adopt(out.row, false); setPaymentSettingsSaveStatus('saved'); setTimeout(() => setPaymentSettingsSaveStatus(''), 3000); return true; }
+        if (out.kind === 'conflict') {
+          const changedHere = !sameStoredValue(out.row[col], current[col]);
+          adopt(out.row, true);
+          return fail(changedHere ? settingsConflictStatus(out.row[col]) : SETTINGS_ROW_CHANGED_STATUS);
+        }
+        if (out.kind === 'missing') { setPaymentSettingsLoad(SETTINGS_LOAD.MISSING); return fail(PAYMENT_SETTINGS_MISSING_STATUS); }
+        return fail(out.kind === 'failed' ? 'error' : settingsFailureStatus(out.kind));   // 'failed': the existing generic message
+      } catch (err) {
+        console.error('Error saving payment settings:', err);
+        return fail('error');
+      }
+    });
   };
 
-  const savePaymentMethod = async (id, updates) => {
-    try {
-      const { error } = await supabase.from('payment_methods').update(updates).eq('id', id);
-      if (error) throw error;
-      setPaymentMethods(prev => prev.map(m => (m.id === id ? { ...m, ...updates } : m)));
-      setPaymentMethodSaveStatus('saved');
-    } catch (err) {
-      console.error('Error saving payment method:', err);
-      setPaymentMethodSaveStatus('error');
-    } finally {
-      setTimeout(() => setPaymentMethodSaveStatus(''), 3000);
-    }
+  const savePaymentMethod = (id, updates) => {
+    const fields = Object.keys(updates).map(c => `payment_methods.${id}.${c}`);
+    const seen = fields.map(f => settingsConflictsRef.current[f] || 0);   // Rev3.4.3: as known when the field was left
+    const fail = (status) => { setPaymentMethodSaveStatus(status); setTimeout(() => setPaymentMethodSaveStatus(''), 8000); return false; };
+    const adopt = (row, countChanges) => {
+      const before = paymentMethodsRef.current.find(m => m.id === id);
+      if (countChanges) for (const c of changedRowColumns(before, row)) settingsConflictsRef.current[`payment_methods.${id}.${c}`] = (settingsConflictsRef.current[`payment_methods.${id}.${c}`] || 0) + 1;
+      paymentMethodsRef.current = paymentMethodsRef.current.map(m => (m.id === id ? row : m));
+      setPaymentMethods(prev => prev.map(m => (m.id === id ? row : m)));
+    };
+    return paymentSettingsQueue(async () => {   // Rev3.4.1: in order with the payment settings
+      const current = paymentMethodsRef.current.find(m => m.id === id);
+      const col = Object.keys(updates)[0];
+      if (fields.some((f, i) => (settingsConflictsRef.current[f] || 0) !== seen[i])) return fail(settingsConflictStatus(current && current[col]));
+      try {
+        if (!current || !isVersionToken(current.updated_at)) {
+          if (current) return fail(settingsFailureStatus('no-version'));
+          throw Object.assign(new Error('payment method not in the list'), { missing: true });
+        }
+        const out = await conditionalUpdate('payment_methods', id, current.updated_at, updates);
+        if (out.kind === 'saved') { adopt(out.row, false); setPaymentMethodSaveStatus('saved'); setTimeout(() => setPaymentMethodSaveStatus(''), 3000); return true; }
+        if (out.kind === 'conflict') {
+          const changedHere = !sameStoredValue(out.row[col], current[col]);
+          adopt(out.row, true);
+          return fail(changedHere ? settingsConflictStatus(out.row[col]) : SETTINGS_ROW_CHANGED_STATUS);
+        }
+        if (out.kind === 'missing') throw Object.assign(new Error('payment method removed'), { missing: true });
+        return fail(out.kind === 'failed' ? 'error' : settingsFailureStatus(out.kind));   // 'failed': the existing generic message
+      } catch (err) {
+        if (err && err.missing) {   // removed by another administrator: show it and reload the list (O-P2 contract §5)
+          const { data } = await settle(supabase.from('payment_methods').select('*').order('display_order'));
+          if (Array.isArray(data)) { paymentMethodsRef.current = data; setPaymentMethods(data); }
+          return fail(PAYMENT_METHOD_MISSING_STATUS);
+        }
+        console.error('Error saving payment method:', err);
+        return fail('error');
+      }
+    });
   };
 
   const exportBookingsCSV = () => {
@@ -3691,7 +4057,7 @@ useEffect(() => {
   }}
 >
             <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-amber-500 flex-shrink-0">
-              <img src="https://i.ibb.co/dwRQd4t0/logo.jpg" alt="Logo" className="w-full h-full object-cover" onError={(e) => { e.target.src = "https://images.unsplash.com/photo-1585747860715-2ba37e788b70?w=100"; }} />
+              <img src={OWNER_LOGO_URL} alt="Logo" className="w-full h-full object-cover" onError={(e) => handleImageError(e, LOCAL_IMAGES.logo)} />
             </div>
             <h1 className="text-xl md:text-2xl font-bold tracking-tight text-white uppercase group-hover:text-amber-500 transition-colors">
               {content.shopName.split(' ')[0]} <span className="font-light text-amber-500 group-hover:text-white transition-colors">{content.shopName.split(' ')[1] || t('lbl_barbershop_suffix')}</span>
@@ -4027,7 +4393,7 @@ duration-1000
       webkit-playsinline="true"
       disablePictureInPicture
       preload="auto"
-      poster="https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=1920&q=80"
+      poster={LOCAL_IMAGES.heroPosterDesktop}
       onError={() => setHeroDesktopVideoFailed(true)}
       className="hidden md:block absolute inset-0 w-full h-full object-cover brightness-[0.70] contrast-110 saturate-105 hero-cinematic-zoom"
     >
@@ -4036,8 +4402,9 @@ duration-1000
     </video>
   ) : (
     <img
-      src="https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=1920&q=80"
+      src={LOCAL_IMAGES.heroPosterDesktop}
       alt=""
+      onError={markImageMissing}
       className="hidden md:block absolute inset-0 w-full h-full object-cover brightness-[0.70] contrast-110 saturate-105 hero-cinematic-zoom"
     />
   ))}
@@ -4054,7 +4421,7 @@ duration-1000
       webkit-playsinline="true"
       disablePictureInPicture
       preload="auto"
-      poster="https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=1920&q=80"
+      poster={LOCAL_IMAGES.heroPosterMobile}
       onError={() => setHeroMobileVideoFailed(true)}
       className="block md:hidden absolute inset-0 w-full h-full object-cover brightness-[0.70] contrast-110 saturate-105 hero-cinematic-zoom"
     >
@@ -4063,8 +4430,9 @@ duration-1000
     </video>
   ) : (
     <img
-      src="https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=1920&q=80"
+      src={LOCAL_IMAGES.heroPosterMobile}
       alt=""
+      onError={markImageMissing}
       className="block md:hidden absolute inset-0 w-full h-full object-cover brightness-[0.70] contrast-110 saturate-105 hero-cinematic-zoom"
     />
   ))}
@@ -4337,7 +4705,7 @@ shadow-[0_25px_70px_rgba(0,0,0,0.35)]
 >
                     <div className="aspect-square md:aspect-[4/5] rounded-3xl overflow-hidden shadow-2xl relative z-10 bg-zinc-800">
                       <img 
-                        src={content.about.customImage || "https://images.unsplash.com/photo-1539571696357-5a69c006ad4c?auto=format&fit=crop&w=1600&q=100&crop=faces"} 
+                        src={imageOr(content.about.customImage, LOCAL_IMAGES.about)} 
                         alt="Kemekem Barbershop - Professional Ethiopian Grooming" 
                         className="
 w-full
@@ -4356,7 +4724,7 @@ group-hover:rotate-[1deg]
                         }}
                         loading="lazy"
                         decoding="async"
-                        onError={(e) => { e.target.src = "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=1600&q=100"; }}
+                        onError={(e) => handleImageError(e, LOCAL_IMAGES.about)}
                       />
                       <div
   className="
@@ -4614,7 +4982,7 @@ duration-700
 group-hover:scale-105
 group-hover:rotate-[1deg]
 "
-                          onError={(e) => { e.target.src = "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=800"; }}
+                          onError={(e) => handleImageError(e, LOCAL_IMAGES.galleryFallback)}
                         />
                         <div
   className="
@@ -4720,7 +5088,7 @@ backdrop-blur-xl
                       src={lightboxItem.look.img}
                       alt={`Haircut style ${lightboxItem.index + 1}`}
                       className="w-full h-full object-cover"
-                      onError={(e) => { e.target.src = "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=800"; }}
+                      onError={(e) => handleImageError(e, LOCAL_IMAGES.galleryFallback)}
                     />
                     {/* Same badge/caption/gradient as the thumbnail, but faded via
                         lightboxVisible so it's gone by the time the zoom finishes
@@ -4851,7 +5219,7 @@ pointer-events-none
 </>
                       <div className="aspect-square md:aspect-[3/4] overflow-hidden bg-zinc-950">
                         <img 
-                          src={barber.img} 
+                          src={imageOr(barber.img, LOCAL_IMAGES.teamMember)} 
                           alt={barber.name} 
                           loading="lazy"
                           decoding="async"
@@ -4867,7 +5235,7 @@ brightness-95
 group-hover:brightness-105
 " 
                       
-                         onError={(e) => { e.target.src = "https://images.unsplash.com/photo-1622286342621-4bd786c2447c?w=800"; }}
+                         onError={(e) => handleImageError(e, LOCAL_IMAGES.teamMember)}
                         />
                       </div>
                       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
@@ -5199,7 +5567,7 @@ bg-zinc-950
 "
 >
                           <img
-                            src={product.img}
+                            src={imageOr(product.img, LOCAL_IMAGES.product)}
                             alt={product.name}
                             loading="lazy"
                             decoding="async"
@@ -5211,7 +5579,7 @@ transition-all
 duration-700
 group-hover:scale-105
 "
-                            onError={(e) => { e.target.src = "https://images.unsplash.com/photo-1585747860715-2ba37e788b70?w=800"; }}
+                            onError={(e) => handleImageError(e, LOCAL_IMAGES.product)}
                           />
                           <div
   className="
@@ -5289,10 +5657,10 @@ md:group-hover:translate-y-0
                   <div className="flex-1 min-h-0 overflow-y-auto">
                     <div className="relative aspect-[4/5] w-full bg-zinc-900">
                       <img
-                        src={productModalItem.img}
+                        src={imageOr(productModalItem.img, LOCAL_IMAGES.product)}
                         alt={productModalItem.name}
                         className="w-full h-full object-cover"
-                        onError={(e) => { e.target.src = "https://images.unsplash.com/photo-1585747860715-2ba37e788b70?w=1200"; }}
+                        onError={(e) => handleImageError(e, LOCAL_IMAGES.product)}
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent" aria-hidden="true" />
                     </div>
@@ -5523,7 +5891,9 @@ text-white
             passwordError={passwordError}
             passwordSuccess={passwordSuccess}
             previewTimeFormat={previewTimeFormat}
-            saveGeneralSettings={saveGeneralSettings}
+            saveSettingsField={saveSettingsField}
+            settingsLoad={settingsLoad}
+            paymentSettingsLoad={paymentSettingsLoad}
             saveStatus={saveStatus}
             scrollTo={scrollTo}
             setAdminBlockSlotModal={setAdminBlockSlotModal}
@@ -5576,6 +5946,12 @@ text-white
             />
           </React.Suspense>}
 
+        {isAdminView && blockedSlotsNotice && (
+          <div role="alert" className="fixed bottom-6 right-6 z-[70] max-w-sm rounded-xl border border-red-500/40 bg-zinc-950/95 p-4 text-sm text-red-300 shadow-2xl">
+            {blockedSlotsNotice}
+          </div>
+        )}
+
         {/* Booking Modal */}
         {isBookingModalRendered && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-4">
@@ -5616,14 +5992,27 @@ text-white
                 {selectionNotice && typeof step === 'number' && step <= 3 && (
                   <div role="status" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100">{selectionNotice}</div>
                 )}
-                {step === 1 && (
+                {/* Rev3 (O-2): the wizard waits for the database's services and barbers; it never offers the samples */}
+                {((!catalogReady && typeof step === 'number' && step <= 4) || pendingStoredOpen) && (
+                  bookingCatalog.status === CATALOG_STATUS.LOADING ? (
+                    <div role="status" className="py-4 text-center text-zinc-400 text-sm">
+                      <div className="inline-block animate-spin">⟳</div> {t('lbl_catalog_loading')}
+                    </div>
+                  ) : (
+                    <div role="alert" className="py-4 text-center text-red-400 text-sm bg-red-500/10 border border-red-500/30 rounded-xl p-3">
+                      {bookingCatalog.status === CATALOG_STATUS.READY ? t('lbl_catalog_empty') : t('lbl_catalog_error')}{' '}
+                      <button type="button" onClick={loadBookingCatalog} className="font-semibold underline underline-offset-2 hover:text-red-300">{t('lbl_retry')}</button>
+                    </div>
+                  )
+                )}
+                {step === 1 && catalogReady && !pendingStoredOpen && (
                   <div className="space-y-3 md:space-y-4">
                     <div className="mb-3 md:mb-4">
                       <h3 className="text-lg md:text-xl font-bold text-white mb-1">{t('lbl_select_service')}</h3>
                       <p className="text-zinc-400 text-sm">{t('lbl_choose_service_desc')}</p>
                     </div>
                     <div className="space-y-2.5 md:space-y-3">
-                     {content.services.map(service => (
+                     {bookingCatalog.services.map(service => (
   <button
     key={service.id}
     onClick={() => {
@@ -5660,7 +6049,7 @@ text-white
                   </div>
                 )}
 
-                {step === 2 && (
+                {step === 2 && catalogReady && !pendingStoredOpen && (
                   <div>
                     <div className="mb-4 md:mb-6">
                       <h3 className="text-lg md:text-xl font-bold text-white mb-1">{t('lbl_select_barber')}</h3>
@@ -5701,7 +6090,7 @@ hover:shadow-[0_25px_60px_rgba(245,158,11,0.18)]
                         <h4 className="font-bold text-white text-sm mb-1">{t('lbl_any_barber')}</h4>
                         <p className="text-zinc-500 text-xs">{t('lbl_first_available')}</p>
                       </button>
-                      {content.team.map(barber => (
+                      {bookingCatalog.team.map(barber => (
                         <button
                           key={barber.id}
                           onClick={() => { setFormData({...formData, barberId: barber.id}); setStep(3); }}
@@ -5726,7 +6115,7 @@ hover:bg-white/10
 hover:shadow-[0_25px_60px_rgba(245,158,11,0.18)]
 "
                         >
-                          <img src={barber.img} alt={barber.name} loading="lazy" decoding="async" className="
+                          <img src={imageOr(barber.img, LOCAL_IMAGES.teamMember)} alt={barber.name} loading="lazy" decoding="async" className="
     w-16
     h-16
     md:w-20
@@ -5743,7 +6132,7 @@ hover:shadow-[0_25px_60px_rgba(245,158,11,0.18)]
     group-hover:scale-110
     group-hover:border-amber-400
     group-hover:shadow-[0_0_30px_rgba(245,158,11,0.35)]
-  " onError={(e) => { e.target.src="https://images.unsplash.com/photo-1622286342621-4bd786c2447c?w=100"; }} />
+  " onError={(e) => handleImageError(e, LOCAL_IMAGES.teamMember)} />
                           <h4 className="text-sm md:text-lg font-bold text-white mb-1 md:mb-2 transition-colors duration-300 group-hover:text-amber-400">{barber.name}</h4>
                           <div className="flex items-center justify-center gap-1.5 md:gap-2">
   <Star
@@ -5768,7 +6157,7 @@ hover:shadow-[0_25px_60px_rgba(245,158,11,0.18)]
                   </div>
                 )}
 
-                {step === 3 && (
+                {step === 3 && catalogReady && !pendingStoredOpen && (
                   <div>
                     <div className="mb-4 md:mb-6">
                       <h3
@@ -5842,7 +6231,14 @@ hover:shadow-[0_25px_60px_rgba(245,158,11,0.18)]
                       </div>
                     )}
 
-                    {!isLoadingAvailability && formData.date && formData.barberId && selectedBarberAvailability.length === 0 && (
+                    {!isLoadingAvailability && formData.date && formData.barberId && availabilityStatus.key === availabilitySelectionKey && availabilityStatus.state === 'error' && (
+                      <div role="alert" className="py-4 text-center text-red-400 text-sm bg-red-500/10 border border-red-500/30 rounded-xl p-3">
+                        {t('lbl_availability_error')}{' '}
+                        <button type="button" onClick={() => setAvailabilityTick(n => n + 1)} className="font-semibold underline underline-offset-2 hover:text-red-300">{t('lbl_retry')}</button>
+                      </div>
+                    )}
+
+                    {!isLoadingAvailability && formData.date && formData.barberId && availabilityStatus.key === availabilitySelectionKey && availabilityStatus.state === 'ready' && selectedBarberAvailability.length === 0 && (
                       <div className="py-4 text-center text-amber-500 text-sm bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">
                         ⚠ {shopHoursForSelectedDate === null ? t('lbl_shop_closed_day') : t('lbl_no_availability')}
                       </div>
@@ -5896,6 +6292,12 @@ ${
                       </div>
                     )}
 
+                    {isSelectedTimeLost && (
+                      <div role="alert" className="mb-4 p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-amber-400 text-sm">
+                        {t('lbl_selected_time_unavailable')}
+                      </div>
+                    )}
+
                     {formErrors.time && (
                       <div role="alert" className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">
                         {formErrors.time}
@@ -5906,10 +6308,10 @@ ${
                       <button onClick={() => setStep(2)} className="flex-1 py-2.5 px-4 rounded-xl border border-zinc-800 text-white font-medium hover:bg-zinc-900 transition-colors text-sm">{t('lbl_back')}</button>
                       <button 
                         onClick={() => {
-                          if (!formData.date || !formData.time) return;
+                          if (!formData.date || !formData.time || !isSelectedTimeChoosable) return;
                           setStep(4);
                         }}
-                        disabled={!formData.date || !formData.time}
+                        disabled={!formData.date || !formData.time || !isSelectedTimeChoosable}
                         className="flex-1 py-2.5 px-4 bg-amber-500 hover:bg-amber-600 text-zinc-950 font-bold rounded-xl transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {t('lbl_continue')}
@@ -5918,7 +6320,7 @@ ${
                   </div>
                 )}
 
-                {step === 4 && (
+                {step === 4 && catalogReady && !pendingStoredOpen && (
                   <div>
                     <div className="mb-3 md:mb-4">
                       <h3 className="text-lg md:text-xl font-bold text-white mb-1">{t('lbl_your_details')}</h3>
@@ -6131,7 +6533,7 @@ ${
                       </div>
                       <div className="space-y-2.5 md:space-y-3 pt-6">
                         <button
-                          onClick={() => { setIsBookingModalOpen(false); setStep(1); setFormData({ serviceId: '', barberId: '', date: '', time: '', name: '', phone: '', email: '' }); }}
+                          onClick={closeFinishedBooking}
                           className="w-full rounded-xl md:rounded-2xl bg-amber-500 py-3.5 md:py-4 text-sm md:text-base font-bold text-black transition-all duration-300 hover:scale-[1.02] hover:bg-amber-400"
                         >
                           {t('lbl_return_home')}
@@ -6161,8 +6563,8 @@ ${
 >
                     {/* Calculate service and barber for display */}
                     {(() => {
-                      const selectedService = content.services.find(s => s.id === formData.serviceId);
-                      const barberName = formData.barberId === 'any' ? t('lbl_any_available_barber') : content.team.find(b => b.id === formData.barberId)?.name;
+                      const selectedService = bookingCatalog.services.find(s => s.id === formData.serviceId);
+                      const barberName = formData.barberId === 'any' ? t('lbl_any_available_barber') : bookingCatalog.team.find(b => b.id === formData.barberId)?.name;
                       return (
                         <>
                           {/* Success Checkmark - Larger and more prominent */}
@@ -6312,7 +6714,7 @@ ${
                           {/* Action Buttons */}
                           <div className="space-y-2.5 md:space-y-3 pt-2">
                             <button 
-                              onClick={() => { setIsBookingModalOpen(false); setStep(1); setFormData({ serviceId: '', barberId: '', date: '', time: '', name: '', phone: '', email: '' }); }}
+                              onClick={closeFinishedBooking}
                               className="
 group
 relative
@@ -6769,7 +7171,7 @@ hover:shadow-[0_0_35px_rgba(245,158,11,0.35)]
               <div className="flex items-center gap-3 mb-4 md:mb-6">
             
                 <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-amber-500 flex-shrink-0">
-                  <img src="https://i.ibb.co/dwRQd4t0/logo.jpg" alt="Logo" loading="lazy" decoding="async" className="w-full h-full object-cover" onError={(e) => { e.target.src="https://images.unsplash.com/photo-1585747860715-2ba37e788b70?w=100"; }} />
+                  <img src={OWNER_LOGO_URL} alt="Logo" loading="lazy" decoding="async" className="w-full h-full object-cover" onError={(e) => handleImageError(e, LOCAL_IMAGES.logo)} />
                 </div>
                 <h2 className="text-lg md:text-xl font-bold uppercase text-white tracking-tight">
                   {content.shopName.split(' ')[0]} <span className="text-amber-500 font-light">{content.shopName.split(' ')[1] || t('lbl_barbershop_suffix')}</span>
